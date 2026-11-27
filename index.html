@@ -366,7 +366,7 @@
 
 <main id="view"></main>
 <footer>ZenoBE Pro - Outil d'aide à la décision et à la prescription - Ces actes restent la responsabilité du prescripteur - Les doses calculées sont automatiques et doivent être contrôlées.</footer>
-<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.10 Pro — 2026 — copyright cchtrn</div>
+<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.11 Pro — 2026 — copyright cchtrn</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1825,7 +1825,8 @@ var ACT_SVG = {
   calc: '<svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 4v2h10V6H7zm0 5h3v3H7v-3zm5 0h3v3h-3v-3zm5 0h2v3h-2v-3zM7 16h3v3H7v-3zm5 0h3v3h-3v-3zm5 0h2v3h-2v-3z"/></svg>',
   print: '<svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z"/></svg>',
   export: '<svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>',
-  inter: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M7 17a5 5 0 1 1 4.9-6H17a5 5 0 1 1-4.9 6H7z"/><path d="M10 14l4-4"/></svg>'
+  inter: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M7 17a5 5 0 1 1 4.9-6H17a5 5 0 1 1-4.9 6H7z"/><path d="M10 14l4-4"/></svg>',
+  edit: '<svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>'
 };
 
 function renderFiche(slug, from) {
@@ -1853,7 +1854,7 @@ function renderFiche(slug, from) {
     '<button class="act-btn" onclick="openInteractions(event, \'' + f.slug + '\')" title="Vérifier les interactions médicamenteuses (Drugs.com)" aria-label="Interactions">' + ACT_SVG.inter + 'Inter</button>' +
     '<button class="act-btn" onclick="exportFiche(event, \'' + f.slug + '\')" title="Exporter la fiche" aria-label="Exporter">' + ACT_SVG.export + 'Export</button>' +
     ((cfg.writeToken && cfg.writeToken.trim() && f.filename)
-      ? '<button class="act-btn" onclick="window.location.hash=\'#/edit/' + f.slug + '\'" title="Modifier la fiche (version Pro)" aria-label="Modifier">✏️ Modif</button>'
+      ? '<button class="act-btn" onclick="window.location.hash=\'#/edit/' + f.slug + '\'" title="Modifier la fiche (version Pro)" aria-label="Modifier">' + ACT_SVG.edit + 'Modif</button>'
       : "") +
     "</div>";
   var fHtml = mdToHtml(f.md || "");
@@ -2351,6 +2352,27 @@ function renderCalculateur() {
   if (percState.poids) { var cpw = document.getElementById("calc-poids"); if (cpw) cpw.value = percState.poids; }
 }
 
+function ficheConc(md) {
+  /* Concentration (mg/mL) extraite du texte de la fiche :
+     priorite aux formes liquides (sirop, suspension buvable, solution, flacon...).
+     Reconnaît « 40 mg/mL », « 200 mg/5 mL », « 200 mg par 5 mL », « 100 mg pour 10 mL »... */
+  if (!md) return null;
+  var LIQ = /sirop|suspension|buvable|solution|collyre|gel|flacon|ampoule|sachet|injectable|perfus|goutte/i;
+  var found = [];
+  var m;
+  var re1 = /(\d+(?:[.,]\d+)?)\s*mg\s*\/\s*mL\b/gi;
+  while ((m = re1.exec(md))) {
+    var v1 = parseFloat(m[1].replace(",", "."));
+    if (v1 > 0 && v1 <= 1000) found.push({ v: v1, liq: LIQ.test(md.slice(Math.max(0, m.index - 60), m.index + m[0].length + 60)) });
+  }
+  var re2 = /(\d+(?:[.,]\d+)?)\s*mg\s*(?:\/|par|pour)\s*(\d+(?:[.,]\d+)?)\s*mL\b/gi;
+  while ((m = re2.exec(md))) {
+    var x = parseFloat(m[1].replace(",", ".")), y = parseFloat(m[2].replace(",", "."));
+    if (x > 0 && y > 0 && y <= 100) found.push({ v: Math.round(x / y * 100) / 100, liq: LIQ.test(md.slice(Math.max(0, m.index - 60), m.index + m[0].length + 60)) });
+  }
+  for (var i = 0; i < found.length; i++) if (found[i].liq) return found[i].v;
+  return found.length ? found[0].v : null;
+}
 function fillSchema() {
   var wrap = document.getElementById("calc-schema-wrap");
   var sel = document.getElementById("calc-fiche");
@@ -2397,6 +2419,11 @@ function applySchema() {
   iDose.value = String(p.info.min || "");
   iFreq.value = String(p.info.freq || "");
   iCap.value = String(p.info.capMg || "");
+  var iConc = document.getElementById("calc-conc");
+  if (iConc) {
+    var conc = ficheConc(f.md || "");
+    iConc.value = conc ? String(conc) : "";
+  }
   calcLayout();
   computeDose();
 }
@@ -2614,7 +2641,7 @@ function renderAPropos() {
   html += "</div>";
   html += '<div style="height:14px"></div>';
   html += '<div style="display:grid;gap:8px;font-size:14px">';
-  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Version</span><b>0.5.10 Pro</b></div>';
+  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Version</span><b>0.5.11 Pro</b></div>';
   html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Créateur</span><b>Christophe Chantrain MD, PhD</b></div>';
   html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Institution</span><b>Groupe santé CHC de Liège et Centre CLEA</b></div>';
   html += '<div style="display:flex;justify-content:space-between;padding:8px 2px"><span style="color:var(--muted)">Copyright</span><b>2026 — cchtrn</b></div>';

@@ -366,7 +366,7 @@
 
 <main id="view"></main>
 <footer>ZenoBE Pro - Outil d'aide à la décision et à la prescription - Ces actes restent la responsabilité du prescripteur - Les doses calculées sont automatiques et doivent être contrôlées.</footer>
-<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.12 Pro — 2026 — copyright cchtrn</div>
+<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.13 Pro — 2026 — copyright cchtrn</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -2663,7 +2663,7 @@ function renderAPropos() {
   html += "</div>";
   html += '<div style="height:14px"></div>';
   html += '<div style="display:grid;gap:8px;font-size:14px">';
-  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Version</span><b>0.5.12 Pro</b></div>';
+  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Version</span><b>0.5.13 Pro</b></div>';
   html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Créateur</span><b>Christophe Chantrain MD, PhD</b></div>';
   html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Institution</span><b>Groupe santé CHC de Liège et Centre CLEA</b></div>';
   html += '<div style="display:flex;justify-content:space-between;padding:8px 2px"><span style="color:var(--muted)">Copyright</span><b>2026 — cchtrn</b></div>';
@@ -2743,6 +2743,12 @@ function buildFicheMd(f) {
     "\n---\n\n";
   return fm + (f.md || ("# " + f.title));
 }
+var EDIT_PICO = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;color:var(--accent)"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+function cancelEdit(slug) {
+  var ta = document.getElementById("edit-md");
+  if (ta && ta.value && !confirm("Annuler vos modifications et revenir à la fiche ?")) return;
+  window.location.hash = "#/fiche/" + encodeURIComponent(slug);
+}
 function renderEdit(slug) {
   var f = fiches.find(function (x) { return x.slug === slug; });
   if (!f) { view.innerHTML = '<div class="empty">Fiche introuvable. <a href="#/">Retour</a></div>'; return; }
@@ -2751,12 +2757,12 @@ function renderEdit(slug) {
     return;
   }
   var html = '<a class="back" href="#/fiche/' + encodeURIComponent(slug) + '">← ' + esc(f.title) + "</a>";
-  html += '<div class="card"><div class="section-title">✏️ Modifier la fiche</div>';
+  html += '<div class="card"><div class="section-title">' + EDIT_PICO + " Modifier la fiche</div>";
   html += "<p class='field-note'>Vos changements seront enregistrés dans GitHub (" + esc((cfg.user || "") + "/" + (cfg.repo || "")) + ") puis mis à jour dans l'app.</p>";
   html += '<textarea id="edit-md" rows="14" style="font-family:monospace;font-size:12.5px">' + esc(buildFicheMd(f)) + "</textarea>";
   html += '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' +
     '<button class="btn btn-primary" id="edit-save" onclick="ghSaveFiche(\'' + slug + '\')">💾 Enregistrer dans GitHub</button>' +
-    '<button class="btn" onclick="renderEdit(\'' + slug + '\')">Réinitialiser</button></div>';
+    '<button class="btn" onclick="cancelEdit(\'' + slug + '\')">✖️ Annuler les changements</button></div>';
   html += '<div id="edit-preview" style="margin-top:12px"></div>';
   html += "</div>";
   view.innerHTML = html;

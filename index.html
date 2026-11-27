@@ -341,8 +341,8 @@
 .anrow .t { font-size: 14.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 6px; min-width: 0; }
 .anrow .s { font-size: 11px; color: var(--accent); white-space: nowrap; }
 .anrow .anrow-r { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
-.anrail { position: absolute; right: 2px; top: 2px; display: flex; flex-direction: column; z-index: 6; }
-.anrail a { font-size: 10px; font-weight: 700; color: var(--accent); padding: 0 4px; cursor: pointer; }
+.anrail { position: fixed; right: 3px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; z-index: 60; }
+.anrail a { font-size: 10px; font-weight: 700; color: var(--accent); padding: 0 4px; cursor: pointer; text-shadow: 0 1px 4px var(--bg), 0 0 2px var(--bg); }
 /* --- Calculateur live (v0.5.10) --- */
 #calc-adv { margin-top: 12px; border: 1px dashed var(--border); border-radius: 11px; padding: 10px; }
 #calc-adv summary { cursor: pointer; font-weight: 700; color: var(--accent); font-size: 13px; }
@@ -366,7 +366,7 @@
 
 <main id="view"></main>
 <footer>ZenoBE Pro - Outil d'aide à la décision et à la prescription - Ces actes restent la responsabilité du prescripteur - Les doses calculées sont automatiques et doivent être contrôlées.</footer>
-<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.11 Pro — 2026 — copyright cchtrn</div>
+<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.12 Pro — 2026 — copyright cchtrn</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1429,7 +1429,6 @@ function renderHome() {
       '<a class="btn btn-primary" href="#/reglages/import">📥 Importer mes fiches</a></div></div>';
     view.innerHTML = html; return;
   }
-  html += '<div class="page-title">Fiches · ' + fiches.length + '</div>';
   html += '<div class="searchwrap"><div class="searchbar"><input type="text" id="search" placeholder="🔎 Rechercher un médicament, une indication, une dose…" value="' + esc(ui.q) + '"/></div><div id="search-sugg" class="sugg" style="display:none"></div></div>';
   html += '<div class="tabbar">' +
     '<button class="' + (ui.tab === "fav" ? "on" : "") + '" onclick="setTab(\'fav\')">' + zenTile(ZENOBE_PICTOS.favoris, true) + 'Favoris</button>' +
@@ -1576,13 +1575,10 @@ function cardHtml(f) {
 }
 
 function anRowHtml(f) {
-  var sec = "";
-  for (var i = 0; i < f.tags.length; i++) { if (!isHiddenSecteurTag(f.tags[i])) { sec = f.tags[i]; break; } }
   var isFav = favs.indexOf(f.slug) >= 0;
   return '<div class="anrow' + (liaisonMode && hasLiaisonTags(f.tags) ? ' liaison-item' : '') + '" onclick="openFiche(\'' + f.slug + '\')">' +
     '<span class="t">' + MED_PICTO + " " + esc(f.title) + "</span>" +
-    '<span class="anrow-r">' + (sec ? '<span class="s">' + esc(sec) + "</span>" : "") +
-    '<button class="star" style="padding:0 2px" title="Favori" onclick="toggleFavStar(event,\'' + f.slug + '\')">' + (isFav ? "★" : "☆") + "</button></span></div>";
+    '<button class="star" style="padding:0 2px" title="Favori" onclick="toggleFavStar(event,\'' + f.slug + '\')">' + (isFav ? "★" : "☆") + "</button></div>";
 }
 function anJump(L) {
   var el = document.getElementById("anl-" + L);
@@ -1683,7 +1679,6 @@ function renderGuidelines() {
       "Utilisez <a href='#/reglages/import'>Réglages → Importer / Synchroniser</a> pour télécharger le dossier « _4.fichesguidelines » du dépôt Compendium.</div></div>";
     view.innerHTML = html; return;
   }
-  html += '<div class="page-title">Guidelines · ' + guides.length + '</div>';
   html += '<div class="searchwrap"><div class="searchbar"><input type="text" id="gl-search" placeholder="🔎 Rechercher une guideline, un secteur, un sujet…" value="' + esc(glUi.q) + '"/></div><div id="gl-search-sugg" class="sugg" style="display:none"></div></div>';
   html += '<div class="tabbar">' +
     '<button class="' + (glUi.tab === "fav" ? "on" : "") + '" onclick="setGlTab(\'fav\')">' + zenTile(ZENOBE_PICTOS.favoris, true) + 'Favoris</button>' +
@@ -1849,12 +1844,12 @@ function renderFiche(slug, from) {
   if (tags) html += "<div>" + tags + "</div>";
   if (meta.length) html += '<p class="meta-line">' + meta.join(" · ") + "</p>";
   html += '<div class="fiche-actions" style="display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;margin:8px 0 4px">' +
-    '<button class="act-btn" onclick="toggleFavStar(event,\'' + f.slug + '\')" title="Ajouter ou retirer des favoris" aria-label="Favoris">' + (isFav ? ACT_SVG.star : ACT_SVG.starO) + 'Favo</button>' +
-    (f.poso.length ? '<a class="act-btn" href="#/calculateur?f=' + f.slug + '" title="Calculateur de dose" aria-label="Calculateur">' + ACT_SVG.calc + 'Calc</a>' : "") +
+    '<button class="act-btn" onclick="toggleFavStar(event,\'' + f.slug + '\')" title="Ajouter ou retirer des favoris" aria-label="Favoris">' + (isFav ? ACT_SVG.star : ACT_SVG.starO) + 'Fav</button>' +
+    (f.poso.length ? '<a class="act-btn" href="#/calculateur?f=' + f.slug + '" title="Calculateur de dose" aria-label="Calculateur">' + ACT_SVG.calc + 'Cal</a>' : "") +
     '<button class="act-btn" onclick="openInteractions(event, \'' + f.slug + '\')" title="Vérifier les interactions médicamenteuses (Drugs.com)" aria-label="Interactions">' + ACT_SVG.inter + 'Inter</button>' +
     '<button class="act-btn" onclick="exportFiche(event, \'' + f.slug + '\')" title="Exporter la fiche" aria-label="Exporter">' + ACT_SVG.export + 'Export</button>' +
     ((cfg.writeToken && cfg.writeToken.trim() && f.filename)
-      ? '<button class="act-btn" onclick="window.location.hash=\'#/edit/' + f.slug + '\'" title="Modifier la fiche (version Pro)" aria-label="Modifier">' + ACT_SVG.edit + 'Modif</button>'
+      ? '<button class="act-btn" onclick="window.location.hash=\'#/edit/' + f.slug + '\'" title="Modifier la fiche (version Pro)" aria-label="Modifier" style="background:#B8891F;padding:5px 8px">' + ACT_SVG.edit + '</button>'
       : "") +
     "</div>";
   var fHtml = mdToHtml(f.md || "");
@@ -2325,7 +2320,7 @@ function renderCalculateur() {
   }
   html += '<div style="margin-top:6px"><label>Poids (kg)</label><input type="number" id="calc-poids" step="0.1" min="0.5" placeholder="ex : 12.5" oninput="computeDose()"/></div>';
   html += '<div id="calc-taille-wrap" style="display:none"><label>Taille (cm) — requise (dose en mg/m²)</label><input type="number" id="calc-taille" step="0.5" min="1" placeholder="ex : 95" oninput="computeDose()"/></div>';
-  html += '<div><label>Concentration (mg/mL) — optionnel, sirop/solution ou perfusion</label><input type="number" id="calc-conc" step="0.1" min="0" placeholder="ex : 24 (sirop) / 1 (perf.)" oninput="computeDose()"/></div>';
+  html += '<div id="calc-conc-wrap"><label>Concentration (mg/mL) — optionnel, sirop/solution ou perfusion</label><input type="number" id="calc-conc" step="0.1" min="0" placeholder="ex : 24 (sirop) / 1 (perf.)" oninput="computeDose()"/></div>';
   html += '<details id="calc-adv"><summary>⚙️ Adaptation du schéma</summary>' +
     '<div class="grid3" style="margin-top:8px">' +
     '<div><label>Dose</label><div style="display:flex;gap:6px"><input type="number" id="calc-dose" step="any" min="0" style="flex:1" oninput="computeDose()"/><select id="calc-unite" style="width:110px;flex:0 0 auto"><option value="mgkg">mg/kg</option><option value="ugkg">µg/kg</option><option value="mgm2">mg/m²</option></select></div></div>' +
@@ -2352,26 +2347,40 @@ function renderCalculateur() {
   if (percState.poids) { var cpw = document.getElementById("calc-poids"); if (cpw) cpw.value = percState.poids; }
 }
 
-function ficheConc(md) {
-  /* Concentration (mg/mL) extraite du texte de la fiche :
-     priorite aux formes liquides (sirop, suspension buvable, solution, flacon...).
-     Reconnaît « 40 mg/mL », « 200 mg/5 mL », « 200 mg par 5 mL », « 100 mg pour 10 mL »... */
-  if (!md) return null;
-  var LIQ = /sirop|suspension|buvable|solution|collyre|gel|flacon|ampoule|sachet|injectable|perfus|goutte/i;
-  var found = [];
-  var m;
+function ficheConcs(md) {
+  /* Tous les couples forme/concentration (mg/mL) extraits de la fiche.
+     « 40 mg/mL », « 400 mg/5 mL », « 400 mg par 5 mL »... avec libelle de forme. */
+  if (!md) return [];
+  var out = [], seen = {}, m;
+  var FORM = [["sirop","Sirop"],["suspension","Suspension"],["buvable","Buvable"],["collyre","Collyre"],["crème","Crème"],["gel","Gel"],["goutte","Gouttes"],["poudre","Poudre à diluer"],["perfusion","Perfusion"],["injectable","Injectable"],["ampoule","Ampoule"],["flacon","Flacon"],["sachet","Sachet"],["comprim","Comprimé"],["gélule","Gélule"],["capsule","Gélule"],["solution","Solution"]];
+  function push(val, raw, idx, len) {
+    var ctxs = md.slice(Math.max(0, idx - 70), idx + len + 40).toLowerCase();
+    var lab = "Forme";
+    for (var i = 0; i < FORM.length; i++) if (ctxs.indexOf(FORM[i][0]) >= 0) { lab = FORM[i][1]; break; }
+    var key = Math.round(val * 100);
+    if (seen[key]) return;
+    seen[key] = true;
+    out.push({ v: val, label: lab, raw: raw });
+  }
   var re1 = /(\d+(?:[.,]\d+)?)\s*mg\s*\/\s*mL\b/gi;
   while ((m = re1.exec(md))) {
     var v1 = parseFloat(m[1].replace(",", "."));
-    if (v1 > 0 && v1 <= 1000) found.push({ v: v1, liq: LIQ.test(md.slice(Math.max(0, m.index - 60), m.index + m[0].length + 60)) });
+    if (v1 > 0 && v1 <= 1000) push(v1, m[0], m.index, m[0].length);
   }
   var re2 = /(\d+(?:[.,]\d+)?)\s*mg\s*(?:\/|par|pour)\s*(\d+(?:[.,]\d+)?)\s*mL\b/gi;
   while ((m = re2.exec(md))) {
     var x = parseFloat(m[1].replace(",", ".")), y = parseFloat(m[2].replace(",", "."));
-    if (x > 0 && y > 0 && y <= 100) found.push({ v: Math.round(x / y * 100) / 100, liq: LIQ.test(md.slice(Math.max(0, m.index - 60), m.index + m[0].length + 60)) });
+    if (x > 0 && y > 0 && y <= 100) push(Math.round(x / y * 100) / 100, m[0], m.index, m[0].length);
   }
-  for (var i = 0; i < found.length; i++) if (found[i].liq) return found[i].v;
-  return found.length ? found[0].v : null;
+  return out;
+}
+function ficheConc(md) {
+  /* Meilleur candidat : forme liquide prioritaire (sirop, suspension buvable...). */
+  var l = ficheConcs(md);
+  for (var i = 0; i < l.length; i++) {
+    if (/sirop|suspension|buvable|solution|collyre|poudre|perfusion|injectable|ampoule|flacon|sachet|goutte/i.test(l[i].label)) return l[i].v;
+  }
+  return l.length ? l[0].v : null;
 }
 function fillSchema() {
   var wrap = document.getElementById("calc-schema-wrap");
@@ -2419,10 +2428,22 @@ function applySchema() {
   iDose.value = String(p.info.min || "");
   iFreq.value = String(p.info.freq || "");
   iCap.value = String(p.info.capMg || "");
-  var iConc = document.getElementById("calc-conc");
-  if (iConc) {
-    var conc = ficheConc(f.md || "");
-    iConc.value = conc ? String(conc) : "";
+  var iConcWrap = document.getElementById("calc-conc-wrap");
+  if (iConcWrap) {
+    var cand = ficheConcs(f.md || "");
+    if (cand.length > 1) {
+      var opts = cand.map(function (c) {
+        return '<option value="' + c.v + '">' + esc(c.label + " — " + c.raw + " (" + String(c.v).replace(".", ",") + " mg/mL)") + "</option>";
+      }).join("");
+      iConcWrap.innerHTML = '<label>Forme galénique (issue de la fiche)</label>' +
+        '<select id="calc-conc" onchange="computeDose()">' + opts + "</select>";
+      document.getElementById("calc-conc").value = String(ficheConc(f.md || "") || cand[0].v);
+    } else {
+      iConcWrap.innerHTML = '<label>Concentration (mg/mL) — optionnel, sirop/solution ou perfusion</label>' +
+        '<input type="number" id="calc-conc" step="0.1" min="0" placeholder="ex : 24 (sirop) / 1 (perf.)" oninput="computeDose()"/>';
+      var conc = ficheConc(f.md || "");
+      document.getElementById("calc-conc").value = conc ? String(conc) : "";
+    }
   }
   calcLayout();
   computeDose();
@@ -2577,6 +2598,7 @@ function computeDose() {
     html += '<div class="kpi"><div class="v">' + rateTxt + '</div><div class="l">Débit de perfusion</div></div>';
   }
   if (daily !== null) html += '<div class="kpi"><div class="v">' + (isUg ? fmtUg(daily * 1000) : fmtMg(daily)) + '</div><div class="l">Dose totale / jour</div></div>';
+  if (!isRate && freq > 0) html += '<div class="kpi"><div class="v">' + freq + ' / jour</div><div class="l">Prises par jour</div></div>';
   if (!isRate && perPrise !== null) html += '<div class="kpi"><div class="v">' + (isUg ? fmtUg(perPrise * 1000) : fmtMg(perPrise)) + '</div><div class="l">Dose par prise (' + freq + 'x/j)</div></div>';
   if (!isRate && conc && conc > 0) {
     if (perPrise !== null) html += '<div class="kpi"><div class="v">' + String(Math.round(perPrise / conc * 100) / 100).replace(".", ",") + ' mL</div><div class="l">Volume par prise (' + String(conc).replace(".", ",") + ' mg/mL)</div></div>';
@@ -2641,7 +2663,7 @@ function renderAPropos() {
   html += "</div>";
   html += '<div style="height:14px"></div>';
   html += '<div style="display:grid;gap:8px;font-size:14px">';
-  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Version</span><b>0.5.11 Pro</b></div>';
+  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Version</span><b>0.5.12 Pro</b></div>';
   html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Créateur</span><b>Christophe Chantrain MD, PhD</b></div>';
   html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Institution</span><b>Groupe santé CHC de Liège et Centre CLEA</b></div>';
   html += '<div style="display:flex;justify-content:space-between;padding:8px 2px"><span style="color:var(--muted)">Copyright</span><b>2026 — cchtrn</b></div>';
@@ -3413,7 +3435,7 @@ function renderBiometrie() {
       '<div class="fiche-card">' + inner +
       '<div style="position:absolute;top:10px;right:10px;color:var(--accent);font-weight:800">›</div></div></a>';
   };
-  view.innerHTML = '<div class="page-title">Normes et mesures</div>' +
+  view.innerHTML =
     nmBandHtml() +
     '<div class="card" style="margin-top:12px">' +
     hubBtn({ icon: NM_ICO.biometrie, t: "Biométrie", d: "Poids, taille/longueur, IMC et périmètre crânien — percentiles, z-scores et seuils OMS 2006/2007.", href: "#/biometrie/percentiles" }) +

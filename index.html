@@ -164,6 +164,11 @@
   @media (max-width: 640px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
   /* ---------- Liste des fiches ---------- */
   .searchbar { display: flex; gap: 10px; margin-bottom: 14px; }
+  .searchwrap { position: relative; }
+  .sugg { position: absolute; top: 100%; left: 0; right: 0; z-index: 60; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 26px rgba(15,23,42,.16); margin-top: 4px; overflow: hidden; }
+  .sugg .sitem { padding: 10px 14px; cursor: pointer; font-size: 14px; }
+  .sugg .sitem:hover, .sugg .sitem:active { background: var(--soft); }
+
   .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
   .chip {
     border: 1px solid var(--border); background: #fff; color: #334155;
@@ -345,7 +350,7 @@
 
 <main id="view"></main>
 <footer>ZenoBE Pro - Outil d'aide à la décision et à la prescription - Ces actes restent la responsabilité du prescripteur - Les doses calculées sont automatiques et doivent être contrôlées.</footer>
-<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.5 Pro — 2026 — copyright cchtrn</div>
+<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.8 Pro — 2026 — copyright cchtrn</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -417,6 +422,7 @@ function importGuide(filename, md) {
   return { guide: g, replaced: rep };
 }
 var ui = { q: "", tag: "", favOnly: false, tab: "", catOpen: false };
+var lastRenderHash = "";
 
 /* ================================================================
    Thèmes (palette de l'interface) — extensible
@@ -1328,9 +1334,18 @@ document.addEventListener("click", function (e) {
 ================================================================ */
 var view = document.getElementById("view");
 
+function searchRelevance(item, q, tags) {
+  var t = norm(item.title);
+  if (t.indexOf(q) === 0) return 3;
+  if (t.indexOf(q) >= 0) return 2;
+  if ((tags || []).some(function (x) { return norm(x).indexOf(q) >= 0; })) return 1;
+  return 0;
+}
+var HIDDEN_SECTEUR_TAGS = ["medicament", "protocole", "pediatrie"];
+function isHiddenSecteurTag(t) { return HIDDEN_SECTEUR_TAGS.some(function (h) { return normKey(t) === normKey(h); }); }
 function allTags() {
   var seen = {}, out = [];
-  fiches.forEach(function (f) { f.tags.forEach(function (t) { if (!seen[t]) { seen[t] = 1; out.push(t); } }); });
+  fiches.forEach(function (f) { f.tags.forEach(function (t) { if (isHiddenSecteurTag(t)) return; if (!seen[t]) { seen[t] = 1; out.push(t); } }); });
   return out.sort();
 }
 
@@ -1348,6 +1363,9 @@ function render() {
 }
 function renderInner() {
   var h = window.location.hash || "#/";
+  if (h === "#/" && lastRenderHash.indexOf("#/fiche/") === 0) ui.q = "";
+  if (h === "#/guidelines" && lastRenderHash.indexOf("#/guideline/") === 0) glUi.q = "";
+  lastRenderHash = h;
   if (h.indexOf("#/guideline/") !== 0) glCur = null;
   document.querySelectorAll("#nav a").forEach(function (a) {
     a.classList.toggle("on", a.getAttribute("href") === h.split("/").slice(0, 2).join("/").replace(/\/$/, "") || (h === "#/" && a.getAttribute("href") === "#/"));
@@ -1394,15 +1412,14 @@ function renderHome() {
       '<a class="btn btn-primary" href="#/reglages/import">📥 Importer mes fiches</a></div></div>';
     view.innerHTML = html; return;
   }
-  html += '<div class="page-title">Fiches</div>';
-  html += '<div class="searchbar"><input type="text" id="search" placeholder="🔎 Rechercher un médicament, une indication, une dose…" value="' + esc(ui.q) + '"/></div>';
+  html += '<div class="page-title">Fiches · ' + fiches.length + '</div>';
+  html += '<div class="searchwrap"><div class="searchbar"><input type="text" id="search" placeholder="🔎 Rechercher un médicament, une indication, une dose…" value="' + esc(ui.q) + '"/></div><div id="search-sugg" class="sugg" style="display:none"></div></div>';
   html += '<div class="tabbar">' +
     '<button class="' + (ui.tab === "fav" ? "on" : "") + '" onclick="setTab(\'fav\')">' + zenTile(ZENOBE_PICTOS.favoris, true) + 'Favoris</button>' +
     '<button class="' + (ui.tab === "cats" ? "on" : "") + '" onclick="setTab(\'cats\')">' + zenTile(ZENOBE_PICTOS.secteurs, true) + 'Secteurs</button>' +
     '<button class="' + (ui.tab === "recent" ? "on" : "") + '" onclick="setTab(\'recent\')">' + zenTile(ZENOBE_PICTOS.recents, true) + 'Récents</button>' +
     "</div>";
 
-  if (q) html += '<span class="chip on" onclick="clearFilters()" style="margin-bottom:10px">✕ Réinitialiser la recherche</span>';
 
   var sect = function (title, cardsHtml) {
     return "<p class='sectp' style='font-size:12.5px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px'>" + title + "</p>" + cardsHtml + "<div style='height:16px'></div>";
@@ -1459,7 +1476,8 @@ function renderHome() {
     if (q && f.text.indexOf(q) < 0) return false;
     return true;
   });
-  var label = ui.tag ? ui.tag : "Toutes les fiches";
+  if (q) list = list.slice().sort(function (a, b) { return searchRelevance(b, q, b.tags) - searchRelevance(a, q, a.tags); });
+  var label = ui.tag ? ui.tag : (q ? "🔎 Résultats" : "Toutes les fiches");
   if (list.length) {
     html += "<p style='font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px'>" + esc(label) + " · " + list.length + "</p>";
     html += '<div class="grid-fiches">' + list.map(cardHtml).join("") + "</div>";
@@ -1508,6 +1526,7 @@ function renderHome() {
   if (s) {
     s.addEventListener("input", function () { ui.q = s.value; renderHome(); var s2 = document.getElementById("search"); if (s2) { s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length); } });
   }
+  updateSearchSugg();
 }
 
 function cardHtml(f) {
@@ -1543,6 +1562,19 @@ function setTab(t) {
 }
 function setTag(t) { ui.tag = t || ""; ui.catOpen = false; renderHome(); }
 function clearFilters() { ui.q = ""; renderHome(); }
+function updateSearchSugg() {
+  var box = document.getElementById("search-sugg");
+  if (!box) return;
+  var q = norm(ui.q);
+  var items = q ? fiches.filter(function (f) { return norm(f.title).indexOf(q) >= 0; }).slice(0, 8) : [];
+  box.innerHTML = items.map(function (f) { return '<div class="sitem" onclick="suggPick(\'' + f.slug + '\')">💊 ' + esc(f.title) + '</div>'; }).join("");
+  box.style.display = items.length ? "block" : "none";
+}
+function suggPick(slug) {
+  var box = document.getElementById("search-sugg");
+  if (box) box.style.display = "none";
+  openFiche(slug);
+}
 
 /* ================================================================
    Guidelines — 4e partie : fiches de recommandations cliniques
@@ -1570,6 +1602,19 @@ function setGlTab(t) {
 }
 function setGlTag(t) { glUi.tag = t || ""; glUi.catOpen = false; renderGuidelines(); }
 function clearGlFilters() { glUi.q = ""; renderGuidelines(); }
+function updateGlSugg() {
+  var box = document.getElementById("gl-search-sugg");
+  if (!box) return;
+  var q = norm(glUi.q);
+  var items = q ? guides.filter(function (g) { return norm(g.title).indexOf(q) >= 0; }).slice(0, 8) : [];
+  box.innerHTML = items.map(function (g) { return '<div class="sitem" onclick="glSuggPick(\'' + esc(g.slug) + '\')">📋 ' + esc(g.title) + '</div>'; }).join("");
+  box.style.display = items.length ? "block" : "none";
+}
+function glSuggPick(slug) {
+  var box = document.getElementById("gl-search-sugg");
+  if (box) box.style.display = "none";
+  window.location.hash = "#/guideline/" + encodeURIComponent(slug);
+}
 function glTags(g) { return g.tags.filter(function (t) { return normKey(t) !== "guidelines"; }); }
 function glCard(g) {
   var isFav = glFavs.indexOf(g.slug) >= 0;
@@ -1588,14 +1633,13 @@ function renderGuidelines() {
       "Utilisez <a href='#/reglages/import'>Réglages → Importer / Synchroniser</a> pour télécharger le dossier « _4.fichesguidelines » du dépôt Compendium.</div></div>";
     view.innerHTML = html; return;
   }
-  html += '<div class="page-title">Guidelines</div>';
-  html += '<div class="searchbar"><input type="text" id="gl-search" placeholder="🔎 Rechercher une guideline, un secteur, un sujet…" value="' + esc(glUi.q) + '"/></div>';
+  html += '<div class="page-title">Guidelines · ' + guides.length + '</div>';
+  html += '<div class="searchwrap"><div class="searchbar"><input type="text" id="gl-search" placeholder="🔎 Rechercher une guideline, un secteur, un sujet…" value="' + esc(glUi.q) + '"/></div><div id="gl-search-sugg" class="sugg" style="display:none"></div></div>';
   html += '<div class="tabbar">' +
     '<button class="' + (glUi.tab === "fav" ? "on" : "") + '" onclick="setGlTab(\'fav\')">' + zenTile(ZENOBE_PICTOS.favoris, true) + 'Favoris</button>' +
     '<button class="' + (glUi.tab === "cats" ? "on" : "") + '" onclick="setGlTab(\'cats\')">' + zenTile(ZENOBE_PICTOS.secteurs, true) + 'Secteurs</button>' +
     '<button class="' + (glUi.tab === "recent" ? "on" : "") + '" onclick="setGlTab(\'recent\')">' + zenTile(ZENOBE_PICTOS.recents, true) + 'Récents</button>' +
     "</div>";
-  if (q) html += '<span class="chip on" onclick="clearGlFilters()" style="margin-bottom:10px">✕ Réinitialiser la recherche</span>';
   var sect = function (title, cardsHtml) {
     return "<p class='sectp' style='font-size:12.5px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px'>" + title + "</p>" + cardsHtml + "<div style='height:16px'></div>";
   };
@@ -1615,7 +1659,7 @@ function renderGuidelines() {
   if (glUi.tab === "cats") {
     if (glUi.catOpen) {
       var tags = [];
-      guides.forEach(function (g) { glTags(g).forEach(function (t) { if (tags.indexOf(t) < 0) tags.push(t); }); });
+      guides.forEach(function (g) { glTags(g).forEach(function (t) { if (isHiddenSecteurTag(t)) return; if (tags.indexOf(t) < 0) tags.push(t); }); });
       tags.sort(function (a, b) { return a.localeCompare(b, "fr"); });
       html += '<div class="droplist">';
       html += '<div class="dropitem' + (!glUi.tag ? " on" : "") + '" onclick="setGlTag(\'\')">Tous les secteurs</div>';
@@ -1632,7 +1676,8 @@ function renderGuidelines() {
     if (q && g.text.indexOf(q) < 0) return false;
     return true;
   });
-  var label = glUi.tag || "Toutes les guidelines";
+  if (q) list = list.slice().sort(function (a, b) { return searchRelevance(b, q, glTags(b)) - searchRelevance(a, q, glTags(a)); });
+  var label = glUi.tag || (q ? "🔎 Résultats" : "Toutes les guidelines");
   if (list.length) {
     html += "<p style='font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px'>" + esc(label) + " · " + list.length + "</p>";
     html += '<div class="grid-fiches">' + list.map(glCard).join("") + "</div>";
@@ -1644,6 +1689,7 @@ function renderGuidelines() {
   if (s) {
     s.addEventListener("input", function () { glUi.q = s.value; renderGuidelines(); var s2 = document.getElementById("gl-search"); if (s2) { s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length); } });
   }
+  updateGlSugg();
 }
 function renderGuideView(slug) {
   var view = document.getElementById("view");
@@ -2502,7 +2548,7 @@ function renderAPropos() {
   html += "</div>";
   html += '<div style="height:14px"></div>';
   html += '<div style="display:grid;gap:8px;font-size:14px">';
-  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Version</span><b>0.5.5 Pro</b></div>';
+  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Version</span><b>0.5.8 Pro</b></div>';
   html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Créateur</span><b>Christophe Chantrain MD, PhD</b></div>';
   html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Institution</span><b>Groupe santé CHC de Liège et Centre CLEA</b></div>';
   html += '<div style="display:flex;justify-content:space-between;padding:8px 2px"><span style="color:var(--muted)">Copyright</span><b>2026 — cchtrn</b></div>';

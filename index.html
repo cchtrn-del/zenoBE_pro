@@ -342,7 +342,7 @@
 .anrow .t { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 6px; min-width: 0; }
 .anrow .s { font-size: 11px; color: var(--accent); white-space: nowrap; }
 .anrow .anrow-r { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
-.gl-sector { position: sticky; top: 0; z-index: 5; background: var(--accent); color: #fff; font-size: 12px; font-weight: 800; padding: 4px 12px; letter-spacing: .4px; text-transform: uppercase; border-bottom: 1px solid var(--border); }
+.gl-sector { position: sticky; top: 0; z-index: 5; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 800; padding: 4px 12px; letter-spacing: .4px; text-transform: uppercase; border-bottom: 1px solid var(--border); }
 .anrow.liaison { background: var(--liaison-soft); }
 .anrow.hema { background: var(--hema-soft); }
 .anrow.onco { background: var(--onco-soft); }
@@ -373,7 +373,7 @@
 
 <main id="view"></main>
 <footer>ZenoBE Pro - Outil d'aide à la décision et à la prescription - Ces actes restent la responsabilité du prescripteur - Les doses calculées sont automatiques et doivent être contrôlées.</footer>
-<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.16 Pro — 2026 — copyright cchtrn</div>
+<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.19 Pro — 2026 — copyright cchtrn</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -383,7 +383,7 @@
    État et persistance
 ================================================================ */
 var LS = { diag: "fmp.diag.v1", fiches: "fmp.fiches.v2", cfg: "fmp.github.v2", fav: "fmp.fav.v2", rec: "fmp.recents.v2", theme: "fmp.theme.v1", docs: "fmp.docs.v1", dark: "fmp.dark.v1", font: "fmp.font.v1", liaison: "fmp.liaison.v1",
-  gl: "fmp.guides.v1", glfav: "fmp.glfav.v1", glrec: "fmp.glrec.v1", glfolder: "fmp.glfolder.v1" };
+  gl: "fmp.guides.v1", glfav: "fmp.glfav.v1", glrec: "fmp.glrec.v1", glfolder: "fmp.glfolder.v1", shas: "fmp.shas.v1" };
 
 function loadLs(key, fallback) {
   try { var v = window.localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
@@ -1021,6 +1021,17 @@ async function ghFetch(path, branch) {
     "/git/blobs/" + encodeURIComponent(sha), { headers: ghHeaders(true) }, 45000);
 }
 
+function shaCache() { return loadLs(LS.shas, {}); }
+function shaUnchanged(tree, path, hasLocal) {
+  var c = shaCache();
+  var t = tree.filter(function (x) { return x.path === path; })[0];
+  return !!(t && t.sha && c[path] && c[path] === t.sha && hasLocal);
+}
+function shaRemember(tree, path) {
+  var t = tree.filter(function (x) { return x.path === path; })[0];
+  if (!t || !t.sha) return;
+  var c = shaCache(); c[path] = t.sha; saveLs(LS.shas, c);
+}
 async function syncGitHub(logFn, silent) {
   var user = (cfg.user || "").trim(), repo = (cfg.repo || "").trim();
   var branch = (cfg.branch || "main").trim(), folder = (cfg.folder || "").trim();
@@ -1053,20 +1064,22 @@ async function syncGitHub(logFn, silent) {
     return;
   }
   logFn(files.length + " fiche(s) détectée(s) — téléchargement…");
-  var ok = 0, replaced = 0;
+  var ok = 0, replaced = 0, skipped = 0;
   for (var i = 0; i < files.length; i++) {
     var p = files[i].path;
-    logFn("⏳ " + p.split("/").pop());
+    var name = p.split("/").pop();
+    if (shaUnchanged(tree, p, fiches.some(function (f) { return f.filename === name; }))) { skipped++; continue; }
+    logFn("⏳ " + name);
     var rr;
     try { rr = await ghFetch(p, branch); }
-    catch (e) { logFn("⚠️ Échec " + p.split("/").pop() + " (" + ((e && e.message) || "réseau") + ")"); continue; }
+    catch (e) { logFn("⚠️ Échec " + name + " (" + ((e && e.message) || "réseau") + ")"); continue; }
     if (!rr.ok) { logFn("⚠️ Échec : " + p); continue; }
     var md = await rr.text();
-    var name = p.split("/").pop();
     try {
       var res = importMd(name, md);
       if (res.replaced) replaced++;
       ok++;
+      shaRemember(tree, p);
       logFn("✅ " + name);
     } catch (e) {
       logFn("⚠️ Fichier ignoré — " + name + " (" + ((e && e.message) || "erreur d'analyse") + ")");
@@ -1090,19 +1103,24 @@ async function syncGitHub(logFn, silent) {
       var dFiles = tree.filter(function (t) { return t.type === "blob" && /\.md$/i.test(t.path) && t.path.indexOf(dFolder + "/") === 0; });
       var dNew = {};
       for (var m = 0; m < dFiles.length; m++) {
-        logFn("⏳ " + dFiles[m].path.split("/").pop());
+        var dName = dFiles[m].path.split("/").pop();
+        if (shaUnchanged(tree, dFiles[m].path, !!(DOCS_CACHE.files && DOCS_CACHE.files[dName]))) {
+          dNew[dName] = DOCS_CACHE.files[dName]; continue;
+        }
+        logFn("⏳ " + dName);
         var rdoc;
         try { rdoc = await ghFetch(dFiles[m].path, branch); }
-        catch (e) { logFn("⚠️ Échec " + dFiles[m].path.split("/").pop() + " (" + ((e && e.message) || "réseau") + ")"); continue; }
+        catch (e) { logFn("⚠️ Échec " + dName + " (" + ((e && e.message) || "réseau") + ")"); continue; }
         if (!rdoc.ok) { logFn("⚠️ Échec : " + dFiles[m].path); continue; }
         try {
-          dNew[dFiles[m].path.split("/").pop()] = { path: dFiles[m].path, md: await rdoc.text() };
+          dNew[dName] = { path: dFiles[m].path, md: await rdoc.text() };
           dok++;
+          shaRemember(tree, dFiles[m].path);
         } catch (e) {
-          logFn("⚠️ Fichier Labo/Scores ignoré — " + dFiles[m].path.split("/").pop() + " (" + ((e && e.message) || "erreur d'analyse") + ")");
+          logFn("⚠️ Fichier Labo/Scores ignoré — " + dName + " (" + ((e && e.message) || "erreur d'analyse") + ")");
         }
       }
-      if (dok) {
+      if (dok || Object.keys(dNew).length) {
         DOCS_CACHE.folder = dFolder;
         DOCS_CACHE.files = dNew;
         DOCS_CACHE.ts = Date.now();
@@ -1124,16 +1142,19 @@ async function syncGitHub(logFn, silent) {
     if (gFolder) {
       var gFiles = tree.filter(function (t) { return t.type === "blob" && /\.md$/i.test(t.path) && t.path.indexOf(gFolder + "/") === 0; });
       for (var q3 = 0; q3 < gFiles.length; q3++) {
-        logFn("⏳ " + gFiles[q3].path.split("/").pop());
+        var gName = gFiles[q3].path.split("/").pop();
+        if (shaUnchanged(tree, gFiles[q3].path, guides.some(function (g) { return g.filename === gName; }))) continue;
+        logFn("⏳ " + gName);
         var rgd;
         try { rgd = await ghFetch(gFiles[q3].path, branch); }
-        catch (e) { logFn("⚠️ Échec " + gFiles[q3].path.split("/").pop() + " (" + ((e && e.message) || "réseau") + ")"); continue; }
+        catch (e) { logFn("⚠️ Échec " + gName + " (" + ((e && e.message) || "réseau") + ")"); continue; }
         if (!rgd.ok) { logFn("⚠️ Échec : " + gFiles[q3].path); continue; }
         try {
-          importGuide(gFiles[q3].path.split("/").pop(), await rgd.text());
+          importGuide(gName, await rgd.text());
           gok++;
+          shaRemember(tree, gFiles[q3].path);
         } catch (e) {
-          logFn("⚠️ Guideline ignorée — " + gFiles[q3].path.split("/").pop() + " (" + ((e && e.message) || "erreur d'analyse") + ")");
+          logFn("⚠️ Guideline ignorée — " + gName + " (" + ((e && e.message) || "erreur d'analyse") + ")");
         }
       }
       if (gok) {
@@ -1144,7 +1165,7 @@ async function syncGitHub(logFn, silent) {
       }
     }
   } catch (e) { logFn("⚠️ Dossier Guidelines non synchronisé."); }
-  logFn("Synchronisation terminée : " + ok + " fiche(s) (" + replaced + " mise(s) à jour)." + (dok ? " " + dok + " fichier(s) Labo/Scores." : "") + (gok ? " " + gok + " fiche(s) guideline." : ""));
+  logFn("Synchronisation terminée : " + ok + " fiche(s) (" + replaced + " mise(s) à jour)." + (skipped ? " " + skipped + " fiche(s) inchangée(s) non retéléchargée(s)." : "") + (dok ? " " + dok + " fichier(s) Labo/Scores." : "") + (gok ? " " + gok + " fiche(s) guideline." : ""));
   if (ok > 0 && !silent) toast("🔄 " + ok + " fiche(s) synchronisée(s)");
   render();
 }
@@ -1588,12 +1609,19 @@ function anRowHtml(f) {
     '<span class="t">' + MED_PICTO + " " + esc(f.title) + "</span>" +
     '<button class="star" style="padding:0 2px" title="Favori" onclick="toggleFavStar(event,\'' + f.slug + '\')">' + (isFav ? "★" : "☆") + "</button></div>";
 }
+function anScrollTo(y) {
+  /* Safari < 15.4 ignore scrollTo({top, behavior}) : détecter la prise en charge */
+  var modern = false;
+  try { modern = ("scrollBehavior" in document.documentElement.style); } catch (e) {}
+  if (modern) { try { window.scrollTo({ top: y, behavior: "smooth" }); return; } catch (e) {} }
+  window.scrollTo(0, y);
+}
 function anJump(L) {
   var el = document.getElementById("anl-" + L);
   if (!el) return;
   var off = (parseFloat(document.documentElement.style.getPropertyValue("--lh-top")) || 60) + 1;
-  var y = el.getBoundingClientRect().top + window.scrollY - off;
-  window.scrollTo({ top: y, behavior: "smooth" });
+  var y = el.getBoundingClientRect().top + (window.scrollY || window.pageYOffset || 0) - off;
+  anScrollTo(y);
   var bs = document.querySelectorAll(".anb");
   for (var i = 0; i < bs.length; i++) bs[i].classList.toggle("on", bs[i].id === "anb-" + L);
 }
@@ -1680,7 +1708,7 @@ function updateGlSugg() {
   if (!box) return;
   var q = norm(glUi.q);
   var items = q ? guides.filter(function (g) { return norm(g.title).indexOf(q) >= 0; }).slice(0, 8) : [];
-  box.innerHTML = items.map(function (g) { return '<div class="sitem" onclick="glSuggPick(\'' + esc(g.slug) + '\')">📋 ' + esc(g.title) + '</div>'; }).join("");
+  box.innerHTML = items.map(function (g) { return '<div class="sitem" onclick="glSuggPick(\'' + esc(g.slug) + '\')">' + GL_PICTO + ' ' + esc(g.title) + '</div>'; }).join("");
   box.style.display = items.length ? "block" : "none";
 }
 function glSuggPick(slug) {
@@ -1689,14 +1717,6 @@ function glSuggPick(slug) {
   window.location.hash = "#/guideline/" + encodeURIComponent(slug);
 }
 function glTags(g) { return g.tags.filter(function (t) { return normKey(t) !== "guidelines"; }); }
-function glCard(g) {
-  var isFav = glFavs.indexOf(g.slug) >= 0;
-  var avG = (g.tags || []).some(function (t) { return normKey(t) === "a_valider"; });
-  var tags = (avG ? '<span class="tagchip" style="background:#b45309;color:#fff">À valider</span>' : '') + glTags(g).filter(function (t) { return normKey(t) !== "a_valider"; }).slice(0, 3).map(function (t) { return '<span class="tagchip">' + esc(t) + "</span>"; }).join(" ");
-  return '<div class="fiche-card' + (hlKind(g.tags) ? ' ' + hlKind(g.tags) : '') + '" onclick="openGuide(\'' + g.slug + '\')">' +
-    '<button class="star" title="Favori" onclick="toggleGlFavStar(event,\'' + g.slug + '\')">' + (isFav ? "★" : "☆") + "</button>" +
-    '<p class="t">' + esc(g.title) + "</p>" + tags + "<div></div></div>";
-}
 var GL_PICTO = '<svg width="18" height="18" viewBox="0 0 24 24" style="vertical-align:-3px;flex:0 0 auto"><path d="M6 2h9l5 5v15H6z" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round"/><path d="M15 2v5h5" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round"/></svg>';
 function glRowHtml(g) {
   var isFav = glFavs.indexOf(g.slug) >= 0;
@@ -2878,6 +2898,7 @@ async function ghSaveFiche(slug) {
     if (rp.status === 409 || rp.status === 422) { toast("⚠️ Fichier modifié sur GitHub entre-temps — relancez la synchro 🔄 puis réessayez."); if (btn) btn.disabled = false; return; }
     if (rp.status === 401 || rp.status === 403) { toast("⚠️ Jeton d'écriture refusé (" + rp.status + ") — permission « Contents : Read and write » requise."); if (btn) btn.disabled = false; return; }
     if (!rp.ok) { toast("❌ Échec GitHub " + rp.status); if (btn) btn.disabled = false; return; }
+    try { var pj = await rp.json(); if (pj && pj.content && pj.content.sha) { var sc = shaCache(); sc[path] = pj.content.sha; saveLs(LS.shas, sc); } } catch (e) {}
     importMd(f0.filename, md);
     persistFiches();
     toast("✅ Fiche enregistrée dans GitHub et mise à jour dans l'app.");

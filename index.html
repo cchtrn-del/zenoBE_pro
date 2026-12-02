@@ -293,6 +293,21 @@
   .warning-box { background: var(--warn-soft); border: 1px solid #fde68a; color: #92400e; border-radius: 10px; padding: 10px 14px; font-size: 13px; margin-top: 12px; }
   /* ---------- Mode nuit ---------- */
   html.dark { --ok: #34d399; --ok-soft: rgba(52,211,153,.13); --warn: #fbbf24; --warn-soft: rgba(251,191,36,.10); }
+  /* ---------- Effet verre ---------- */
+  html.glass .topbar {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--g1) 55%, transparent), color-mix(in srgb, var(--accent) 55%, transparent));
+    -webkit-backdrop-filter: blur(16px) saturate(170%); backdrop-filter: blur(16px) saturate(170%);
+  }
+  html.glass .anbar-sticky {
+    background: color-mix(in srgb, var(--card) 62%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%);
+  }
+  html.glass .searchwrap input[type=text] {
+    background: color-mix(in srgb, var(--card) 55%, transparent);
+    -webkit-backdrop-filter: blur(12px) saturate(150%); backdrop-filter: blur(12px) saturate(150%);
+  }
+  @media print { html.glass .topbar { background: linear-gradient(135deg, var(--g1), var(--accent)); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
   html.dark .btn, html.dark .chip, html.dark .theme-btn, html.dark .dropbar, html.dark .droplist { background: var(--card); }
   html.dark .chip { color: var(--ink); }
   html.dark .chip.on { background: var(--accent); color: #fff; }
@@ -349,9 +364,10 @@
 .anrow.liaison { background: var(--liaison-soft); }
 .anrow.hema { background: var(--hema-soft); }
 .anrow.onco { background: var(--onco-soft); }
-.anbar { position: sticky; top: var(--an-top, 0); z-index: 7; background: var(--card); display: flex; gap: 3px; padding: 6px 8px; border-bottom: 1px solid var(--border); overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.anbar-sticky { position: sticky; top: var(--an-top, 0); z-index: 7; background: var(--card); }
+.anbar { display: flex; gap: 3px; padding: 6px 8px; border-bottom: 1px solid var(--border); overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .anbar::-webkit-scrollbar { display: none; }
-.anb { flex: 0 0 auto; min-width: 32px; height: 32px; border-radius: 8px; border: none; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 15px; cursor: pointer; padding: 0 4px; }
+.anb { flex: 0 0 auto; min-width: 32px; height: 32px; border-radius: 8px; border: none; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 15px; cursor: pointer; padding: 0 4px; -webkit-appearance: none; appearance: none; display: inline-flex; align-items: center; justify-content: center; }
 .anb.on { background: var(--accent); color: #fff; }
 /* --- Calculateur live (v0.5.10) --- */
 #calc-adv { margin-top: 12px; border: 1px dashed var(--border); border-radius: 11px; padding: 10px; }
@@ -376,7 +392,7 @@
 
 <main id="view"></main>
 <footer>ZenoBE Pro - Outil d'aide à la décision et à la prescription - Ces actes restent la responsabilité du prescripteur - Les doses calculées sont automatiques et doivent être contrôlées.</footer>
-<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.20 Pro — 2026 — copyright cchtrn</div>
+<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.24 Pro — 2026 — copyright cchtrn</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -385,7 +401,7 @@
 /* ================================================================
    État et persistance
 ================================================================ */
-var LS = { diag: "fmp.diag.v1", fiches: "fmp.fiches.v2", cfg: "fmp.github.v2", fav: "fmp.fav.v2", rec: "fmp.recents.v2", theme: "fmp.theme.v1", docs: "fmp.docs.v1", dark: "fmp.dark.v1", font: "fmp.font.v1", liaison: "fmp.liaison.v1",
+var LS = { diag: "fmp.diag.v1", fiches: "fmp.fiches.v2", cfg: "fmp.github.v2", fav: "fmp.fav.v2", rec: "fmp.recents.v2", theme: "fmp.theme.v1", docs: "fmp.docs.v1", dark: "fmp.dark.v1", font: "fmp.font.v1", liaison: "fmp.liaison.v1", glass: "fmp.glass.v1", exportAt: "fmp.export.v1",
   gl: "fmp.guides.v1", glfav: "fmp.glfav.v1", glrec: "fmp.glrec.v1", glfolder: "fmp.glfolder.v1", shas: "fmp.shas.v1" };
 
 function loadLs(key, fallback) {
@@ -413,6 +429,7 @@ var cfg = loadLs(LS.cfg, { user: "cchtrn-del", repo: "Compendium", branch: "main
 var favs = loadLs(LS.fav, []);
 var recents = loadLs(LS.rec, []);
 var darkMode = loadLs(LS.dark, false);
+var glassMode = loadLs(LS.glass, false);
 var fontScale = loadLs(LS.font, 100);
 var glUi = { q: "", tag: "", tab: "", catOpen: false };
 function glHydrate(g) {
@@ -515,13 +532,16 @@ function applyTheme(id) {
   var mt = document.querySelector('meta[name="theme-color"]');
   if (mt) mt.setAttribute("content", t.g1);
   try { document.documentElement.classList.toggle("dark", !!darkMode); } catch (e) {}
+  try { document.documentElement.classList.toggle("glass", !!glassMode); } catch (e) {}
   saveLs(LS.theme, curTheme);
 }
 function setDark(v) { darkMode = !!v; saveLs(LS.dark, darkMode); applyTheme(curTheme); render(); }
+function setGlass(v) { glassMode = !!v; saveLs(LS.glass, glassMode); applyTheme(curTheme); render(); }
 function setFont(v) { fontScale = v; saveLs(LS.font, v); applyFont(); render(); }
 function applyFont() { try { document.body.style.zoom = fontScale / 100; } catch (e) {} }
 function exportData() {
-  var data = { app: "ZenoBE", v: 1, date: new Date().toISOString(), fiches: fiches.map(slimFiche), favs: favs, recents: recents, guides: guides, glFavs: glFavs, glRecents: glRecents, theme: curTheme, dark: darkMode, font: fontScale, cfg: { user: cfg.user, repo: cfg.repo, branch: cfg.branch, folder: cfg.folder } };
+  var data = { app: "ZenoBE", v: 1, date: new Date().toISOString(), fiches: fiches.map(slimFiche), favs: favs, recents: recents, guides: guides, glFavs: glFavs, glRecents: glRecents, theme: curTheme, dark: darkMode, glass: glassMode, font: fontScale, cfg: { user: cfg.user, repo: cfg.repo, branch: cfg.branch, folder: cfg.folder } };
+  try { saveLs(LS.exportAt, new Date().toISOString()); } catch (e) {}
   var a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
   a.download = "ZenoBE-sauvegarde-" + new Date().toISOString().slice(0, 10) + ".json";
@@ -564,6 +584,7 @@ function importDataText(raw) {
     persistFiches();
     if (d.theme && THEMES[d.theme]) applyTheme(d.theme);
     if (d.dark !== undefined) setDark(!!d.dark);
+    if (d.glass !== undefined) setGlass(!!d.glass);
     if (d.font) setFont(d.font);
     toast("✅ " + d.fiches.length + " fiche(s) restaurée(s)");
     render();
@@ -1538,9 +1559,9 @@ function renderHome() {
         groups[L].push(f);
       });
       var letters = Object.keys(groups).sort();
-      html += '<div class="annwrap"><div class="anbar" id="anbar">' + letters.map(function (L) {
+      html += '<div class="annwrap"><div class="anbar-sticky"><div class="anbar" id="anbar">' + letters.map(function (L) {
         return '<button class="anb" id="anb-' + L + '" onclick="anJump(\'' + L + '\')">' + L + "</button>";
-      }).join("") + '</div><div class="anlist">';
+      }).join("") + '</div></div><div class="anlist">';
       letters.forEach(function (L) {
         html += '<div class="letterhead" id="anl-' + L + '">' + L + "</div>";
         groups[L].forEach(function (f) { html += anRowHtml(f); });
@@ -1632,8 +1653,9 @@ function anLayout() {
   try {
     var tb = document.querySelector(".topbar");
     var bar = document.getElementById("anbar");
+    var wrap = (bar && bar.parentNode && bar.parentNode.classList && bar.parentNode.classList.contains("anbar-sticky")) ? bar.parentNode : null;
     var h = tb ? tb.offsetHeight : 0;
-    if (bar) bar.style.top = h + "px";
+    if (wrap) wrap.style.top = h + "px";
     var bh = bar ? bar.offsetHeight : 0;
     document.documentElement.style.setProperty("--lh-top", (h + bh) + "px");
     document.documentElement.style.setProperty("--gl-top", h + "px");
@@ -1665,13 +1687,67 @@ function setTab(t) {
 function setTag(t) { ui.tag = t || ""; ui.catOpen = false; renderHome(); }
 function clearFilters() { ui.q = ""; renderHome(); }
 var MED_PICTO = '<svg width="18" height="18" viewBox="0 0 24 24" style="vertical-align:-3px;flex:0 0 auto"><rect x="3" y="8.6" width="18" height="6.8" rx="3.4" fill="none" stroke="var(--accent)" stroke-width="1.8"/><line x1="12" y1="9.4" x2="12" y2="14.6" stroke="var(--accent)" stroke-width="1.8"/></svg>';
+var TAG_PICTO = '<svg width="18" height="18" viewBox="0 0 24 24" style="vertical-align:-3px;flex:0 0 auto"><path d="M3 12 L12 3 h8 a1 1 0 0 1 1 1 v8 l-9 9 z" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round"/><circle cx="16.5" cy="7.5" r="1.6" fill="var(--accent)"/></svg>';
+function suggTag(t) {
+  var box = document.getElementById("search-sugg");
+  if (box) box.style.display = "none";
+  ui.tab = "cats"; ui.catOpen = false;
+  setTag(t);
+}
+function fIndicRaw(f) {
+  if (f._indicRaw === undefined) {
+    var seg = "";
+    var m = /##\s*Indications[\s\S]*?(?=\n##\s|$)/i.exec(f.md || "");
+    if (m) seg = m[0];
+    var mq = /\*\*Principales indications\*\*\s*:?\s*([^\n]+)/i.exec(f.md || "");
+    if (mq && seg.indexOf(mq[1].trim()) < 0) seg = mq[1] + "\n" + seg;
+    f._indicRaw = seg;
+  }
+  return f._indicRaw;
+}
+function stripMd(s) { return String(s).replace(/[\|#*_>`\[\]]/g, " ").replace(/\s+/g, " ").trim(); }
+function indicSnippet(f, q) {
+  var raw = fIndicRaw(f);
+  if (!raw) return "";
+  var low = raw.toLowerCase();
+  var idx = -1;
+  var terms = norm(q).split(/\s+/).filter(function (t) { return t.length > 1; });
+  for (var i = 0; i < terms.length; i++) { var j = low.indexOf(terms[i]); if (j >= 0 && (idx < 0 || j < idx)) idx = j; }
+  if (idx < 0) return "";
+  var a = Math.max(0, idx - 45), b = Math.min(raw.length, idx + 65);
+  var s = stripMd(raw.substring(a, b));
+  if (!s) return "";
+  return (a > 0 ? "\u2026 " : "") + s + (b < raw.length ? " \u2026" : "");
+}
 function updateSearchSugg() {
   var box = document.getElementById("search-sugg");
   if (!box) return;
   var q = norm(ui.q);
-  var items = q ? fiches.filter(function (f) { return norm(f.title).indexOf(q) >= 0; }).slice(0, 8) : [];
-  box.innerHTML = items.map(function (f) { return '<div class="sitem" onclick="suggPick(\'' + f.slug + '\')">' + MED_PICTO + ' ' + esc(f.title) + '</div>'; }).join("");
-  box.style.display = items.length ? "block" : "none";
+  if (!q) { box.innerHTML = ""; box.style.display = "none"; return; }
+  var html = "";
+  var visTags = allTags().filter(function (t) { return norm(t).indexOf(q) >= 0; }).slice(0, 3);
+  html += visTags.map(function (t) {
+    var n = fiches.filter(function (f) { return f.tags.map(norm).indexOf(norm(t)) >= 0; }).length;
+    return '<div class="sitem" onclick="suggTag(\'' + esc(t) + '\')">' + TAG_PICTO + ' Secteur : ' + esc(t) + '<span style="float:right;color:var(--muted);font-weight:400;font-size:12px">' + n + ' fiche(s)</span></div>';
+  }).join("");
+  var byTitle = fiches.filter(function (f) { return norm(f.title).indexOf(q) >= 0; }).slice(0, 6);
+  html += byTitle.map(function (f) { return '<div class="sitem" onclick="suggPick(\'' + f.slug + '\')">' + MED_PICTO + ' ' + esc(f.title) + '</div>'; }).join("");
+  var rest = 8 - visTags.length - byTitle.length;
+  if (rest > 0) {
+    var seen = {};
+    byTitle.forEach(function (f) { seen[f.slug] = 1; });
+    fiches.forEach(function (f) {
+      if (rest <= 0) return;
+      if (seen[f.slug]) return;
+      var sn = indicSnippet(f, q);
+      if (sn) {
+        html += '<div class="sitem" onclick="suggPick(\'' + f.slug + '\')">' + MED_PICTO + ' ' + esc(f.title) + ' <span style="font-weight:400;color:var(--muted);font-size:12.5px">' + esc(sn) + '</span></div>';
+        rest--;
+      }
+    });
+  }
+  box.innerHTML = html;
+  box.style.display = html ? "block" : "none";
 }
 function suggPick(slug) {
   var box = document.getElementById("search-sugg");
@@ -1707,13 +1783,30 @@ function setGlTab(t) {
 }
 function setGlTag(t) { glUi.tag = t || ""; glUi.catOpen = false; renderGuidelines(); }
 function clearGlFilters() { glUi.q = ""; renderGuidelines(); }
+function glSuggTag(t) {
+  var box = document.getElementById("gl-search-sugg");
+  if (box) box.style.display = "none";
+  setGlTag(t);
+}
 function updateGlSugg() {
   var box = document.getElementById("gl-search-sugg");
   if (!box) return;
   var q = norm(glUi.q);
-  var items = q ? guides.filter(function (g) { return norm(g.title).indexOf(q) >= 0; }).slice(0, 8) : [];
-  box.innerHTML = items.map(function (g) { return '<div class="sitem" onclick="glSuggPick(\'' + esc(g.slug) + '\')">' + GL_PICTO + ' ' + esc(g.title) + '</div>'; }).join("");
-  box.style.display = items.length ? "block" : "none";
+  if (!q) { box.innerHTML = ""; box.style.display = "none"; return; }
+  var html = "";
+  var sectors = [], seen = {};
+  guides.forEach(function (g) { glTags(g).forEach(function (t) {
+    if (isHiddenSecteurTag(t) || seen[t]) return;
+    if (norm(t).indexOf(q) >= 0) { seen[t] = 1; sectors.push(t); }
+  }); });
+  sectors.sort().slice(0, 3).forEach(function (t) {
+    var n = guides.filter(function (g) { return glTags(g).map(norm).indexOf(norm(t)) >= 0; }).length;
+    return html += '<div class="sitem" onclick="glSuggTag(\'' + esc(t) + '\')">' + TAG_PICTO + ' Secteur : ' + esc(t) + '<span style="float:right;color:var(--muted);font-weight:400;font-size:12px">' + n + ' fiche(s)</span></div>';
+  });
+  var items = guides.filter(function (g) { return norm(g.title).indexOf(q) >= 0; }).slice(0, 6);
+  html += items.map(function (g) { return '<div class="sitem" onclick="glSuggPick(\'' + esc(g.slug) + '\')">' + GL_PICTO + ' ' + esc(g.title) + '</div>'; }).join("");
+  box.innerHTML = html;
+  box.style.display = html ? "block" : "none";
 }
 function glSuggPick(slug) {
   var box = document.getElementById("gl-search-sugg");
@@ -2764,10 +2857,13 @@ function renderAPropos() {
   html += "</div>";
   html += '<div style="height:14px"></div>';
   html += '<div style="display:grid;gap:8px;font-size:14px">';
-  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Version</span><b>0.5.14 Pro</b></div>';
+  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Version</span><b>0.5.24 Pro</b></div>';
   html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Créateur</span><b>Christophe Chantrain MD, PhD</b></div>';
   html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Institution</span><b>Groupe santé CHC de Liège et Centre CLEA</b></div>';
   html += '<div style="display:flex;justify-content:space-between;padding:8px 2px"><span style="color:var(--muted)">Copyright</span><b>2026 — cchtrn</b></div>';
+  html += '<div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Empreinte d\u2019int\u00e9grit\u00e9</span><button class="btn" style="padding:4px 10px;font-size:12px" onclick="verifPrint()">V\u00e9rifier</button></div>';
+  html += '<div id="print-out" style="font-size:12.5px;color:var(--muted);padding:4px 2px 6px;word-break:break-all"></div>';
+
   html += "</div>";
   html += '<p class="field-note" style="margin-top:14px">Application locale et hors ligne : les fiches sont conservées sur cet appareil et mises à jour depuis votre coffre Obsidian via GitHub.</p>';
   html += '<p class="field-note">Interactions : analyse via le site externe Drugs.com (marché américain) — noms anglais recommandés.</p>';
@@ -2775,6 +2871,21 @@ function renderAPropos() {
   view.innerHTML = html;
 }
 
+function verifPrint() {
+  var el = document.getElementById("print-out");
+  if (!el) return;
+  el.innerHTML = "Calcul en cours\u2026";
+  fetch(window.location.href, { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (txt) {
+    var m = /<script>([\s\S]*?)<\/script>/.exec(txt);
+    var src = m ? m[1] : txt;
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(src)).then(function (h) {
+      var hex = Array.prototype.map.call(new Uint8Array(h), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+      el.innerHTML = "<b>SHA-256 du code applicatif :</b><br/>" + hex.substring(0, 32) + "\u2026<br/><span style='font-size:11.5px'>Comparez avec l'empreinte publi\u00e9e de la version (coffre du projet) pour v\u00e9rifier que l'app en ligne n'a pas \u00e9t\u00e9 modifi\u00e9e.</span>";
+    });
+  }).catch(function () {
+    el.innerHTML = "Empreinte indisponible (app ouverte hors ligne en fichier local). Dans ce cas, comparez directement le fichier avec la version de r\u00e9f\u00e9rence du coffre.";
+  });
+}
 function renderReglSauvegarde() {
   var html = reglBack() + '<div class="card"><div class="page-title">' + RG_ICO.save + " Sauvegarde / Restauration</div>";
   html += "<p style='font-size:13px;color:var(--muted);margin:4px 0 10px'>Exporte fiches, guidelines, favoris, récents, thème et réglages (sans le jeton GitHub) dans un fichier au format <b>JSON</b> (<code>ZenoBE-sauvegarde-AAAA-MM-JJ.json</code>) à conserver hors de l'appareil.</p>";
@@ -2783,6 +2894,11 @@ function renderReglSauvegarde() {
   html += '<button class="btn" onclick="document.getElementById(\'json-file\').click()">Restaurer depuis un fichier JSON…</button>';
   html += '<input type="file" id="json-file" accept=".json,application/json" style="display:none" onchange="importDataFile(this)"/>';
   html += "</div>";
+    var lastExp = loadLs(LS.exportAt, null);
+  var expDays = lastExp ? Math.floor((Date.now() - new Date(lastExp).getTime()) / 86400000) : null;
+  if (expDays === null || expDays > 90) {
+    html += '<div class="warning-box">\u26a0\ufe0f Sauvegarde recommand\u00e9e \u2014 ' + (expDays === null ? "aucune export de sauvegarde enregistr\u00e9 sur cet appareil." : "derni\u00e8re export il y a " + expDays + " jours.") + ' Exportez le fichier JSON et conservez-le hors de l\u2019appareil (iCloud Fichiers).</div>';
+  }
   html += "<p class='field-note'>La restauration fusionne par nom de fiche : rien n'est effacé sans votre accord. Le fichier JSON peut aussi servir à transférer vos données vers un autre appareil (il ne contient jamais le jeton GitHub).</p>";
   html += "<div style='height:14px'></div><h3> Ou restaurer par copier-coller</h3>";
   html += "<p style='font-size:12.5px;color:var(--muted);margin:4px 0 6px'>Ouvrez le fichier JSON de sauvegarde avec un éditeur de texte, copiez tout son contenu et collez-le ci-dessous.</p>";
@@ -2818,6 +2934,9 @@ function renderReglInterface() {
   html += "<div style='height:18px'></div><h3>Mode nuit</h3>";
   html += "<p style='font-size:13px;color:var(--muted);margin:4px 0 10px'>Affichage sombre — confort des gardes de nuit. Mémorisé sur cet appareil.</p>";
   html += '<button class="btn' + (darkMode ? "" : " btn-primary") + '" onclick="setDark(false)">Jour</button> <button class="btn' + (darkMode ? " btn-primary" : "") + '" onclick="setDark(true)">Nuit</button>';
+  html += "<div style='height:18px'></div><h3>Effet verre</h3>";
+  html += "<p style='font-size:13px;color:var(--muted);margin:4px 0 10px'>Surfaces de navigation translucides et l\u00e9g\u00e8rement flout\u00e9es (en-t\u00eate, recherche, barre de lettres) \u2014 style \u00ab Liquid Glass \u00bb. Les fiches et tableaux restent opaques. M\u00e9moris\u00e9 sur cet appareil.</p>";
+  html += '<button class="btn' + (glassMode ? "" : " btn-primary") + '" onclick="setGlass(false)">Classique</button> <button class="btn' + (glassMode ? " btn-primary" : "") + '" onclick="setGlass(true)">Verre</button>';
   html += "<div style='height:18px'></div><h3>Taille du texte</h3>";
   html += "<p style='font-size:13px;color:var(--muted);margin:4px 0 10px'>Agrandit tout l'affichage (100 / 110 / 120 %).</p>";
   html += [100, 110, 120].map(function (v) {

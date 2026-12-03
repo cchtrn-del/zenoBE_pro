@@ -211,7 +211,7 @@
   }
   .dropitem {
     padding: 12px 14px; border-bottom: 1px solid #eef1f5; cursor: pointer;
-    font-weight: 700; font-size: 15px; color: inherit;
+    font-weight: 600; font-size: 15px; color: inherit;
   }
   .droplist .dropitem:last-child { border-bottom: none; }
   .dropitem:hover, .dropitem:active { background: #f0f5fc; }
@@ -366,7 +366,7 @@
 .anlist { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
 .anlist > :first-child { border-radius: 11px 11px 0 0; }
 .anlist > :last-child { border-radius: 0 0 11px 11px; }
-.anlist .letterhead { position: sticky; top: var(--lh-top, 46px); z-index: 5; background: var(--accent); color: #fff; font-size: 12px; font-weight: 800; padding: 3px 12px; display: inline-block; border-radius: 6px; margin: 8px 0 2px 8px; }
+.anlist .letterhead { background: var(--accent); color: #fff; font-size: 12px; font-weight: 800; padding: 3px 12px; display: inline-block; border-radius: 6px; margin: 8px 0 2px 8px; } /* v0.4.62 : lettres solidaires du defilement (choix maquette zenobe-maquette-lettres-defilantes-v8) */
 .anrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 24px 8px 10px; border-bottom: 1px solid var(--border); cursor: pointer; }
 .anrow:last-child { border-bottom: none; }
 .anrow:active { background: var(--accent-soft); }
@@ -441,7 +441,7 @@
 
 <main id="view"></main>
 <footer>ZenoBE Pro - Outil d'aide à la décision et à la prescription - Ces actes restent la responsabilité du prescripteur - Les doses calculées sont automatiques et doivent être contrôlées.</footer>
-<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.37 Pro — 2026 — copyright cchtrn</div>
+<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.40 Pro — 2026 — copyright cchtrn</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -2145,9 +2145,19 @@ function sqApply() {
   });
 }
 function sqHoldStart(ev) {
-  if (ev && ev.type === "touchstart" && ev.preventDefault) ev.preventDefault();
+  /* v0.4.60 : preventDefault aussi a la souris (pas de selection de texte pendant le glisse) */
+  if (ev && ev.preventDefault) ev.preventDefault();
   sqHold = true; sqOpen = true; sqHoverKey = "";
   sqApply();
+}
+function sqDocMove(ev) {
+  /* v0.4.60 : suivi du curseur pendant la pression maintenue (meme logique que le doigt) */
+  if (!sqHold) return;
+  if (!ev || ev.clientX === undefined || !document.elementFromPoint) return;
+  var el = document.elementFromPoint(ev.clientX, ev.clientY);
+  var mi = el && el.closest ? el.closest(".sq-mi") : null;
+  if (mi) sqHover(mi.getAttribute("data-key"));
+  else if (sqHoverKey) { sqHoverKey = ""; sqApply(); }
 }
 function sqHover(key) {
   if (!sqHold || sqHoverKey === key) return;
@@ -2188,10 +2198,13 @@ function sqTouchTarget(ev) {
 function sqDocUp(ev) {
   var t = (ev.type === "touchend" || ev.type === "touchcancel") ? sqTouchTarget(ev) : ev.target;
   if (sqHold) {
-    var mi = t && t.closest ? t.closest(".sq-mi") : null;
+    var pt = null;
+    if (ev.clientX !== undefined && document.elementFromPoint) { try { pt = document.elementFromPoint(ev.clientX, ev.clientY); } catch (e) {} }
+    var mi = (t && t.closest ? t.closest(".sq-mi") : null) || (pt && pt.closest ? pt.closest(".sq-mi") : null);
     sqHold = false; sqHoverKey = "";
-    if (mi && ev.type === "touchend") { sqApply(); sqCommit(mi.getAttribute("data-key"), null); return; }
-    var inside = t && t.closest && (t.closest(".sq-menu") || t.closest(".sq-burger"));
+    if (mi && ev.type !== "touchcancel") { sqApply(); sqCommit(mi.getAttribute("data-key"), null); return; }
+    /* v0.4.60 : activation au relachement, souris ET tactile ; tap court sur le burger = menu reste ouvert (clic classique ensuite) */
+    var inside = (t && t.closest && (t.closest(".sq-menu") || t.closest(".sq-burger"))) || (pt && pt.closest && (pt.closest(".sq-menu") || pt.closest(".sq-burger")));
     if (!inside || ev.type === "touchcancel") sqOpen = false;
     sqApply();
   } else if (sqOpen) {
@@ -2199,6 +2212,7 @@ function sqDocUp(ev) {
     if (!inside2) { sqOpen = false; sqApply(); }
   }
 }
+document.addEventListener("mousemove", sqDocMove); /* v0.4.60 : glisse souris suivi comme le doigt */
 document.addEventListener("mouseup", sqDocUp);
 document.addEventListener("touchend", sqDocUp);
 document.addEventListener("touchcancel", sqDocUp);
@@ -3089,7 +3103,7 @@ function renderAPropos() {
   html += "</div>";
   html += '<div style="height:14px"></div>';
   html += '<div style="display:grid;gap:8px;font-size:14px">';
-  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Version</span><b>0.5.37 Pro</b></div>';
+  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Version</span><b>0.5.40 Pro</b></div>';
   html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Créateur</span><b>Christophe Chantrain MD, PhD</b></div>';
   html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Institution</span><b>Groupe santé CHC de Liège et Centre CLEA</b></div>';
   html += '<div style="display:flex;justify-content:space-between;padding:8px 2px"><span style="color:var(--muted)">Copyright</span><b>2026 — cchtrn</b></div>';

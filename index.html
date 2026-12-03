@@ -378,8 +378,9 @@
 .anrow.hema { background: var(--hema-soft); }
 .anrow.onco { background: var(--onco-soft); }
 .anbar-sticky { position: sticky; top: var(--an-top, 0); z-index: 7; background: var(--card); }
-.anbar { display: flex; gap: 3px; padding: 6px 8px; border-bottom: 1px solid var(--border); overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.anbar { display: flex; gap: 3px; padding: 6px 8px; border-bottom: 1px solid var(--border); overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; transform: translateZ(0); }
 .anbar::-webkit-scrollbar { display: none; }
+.anb { transform: translateZ(0); } /* Safari : compositing force le repeintage des pastilles (correctif WebKit sticky), defilement horizontal conserve */
 .anb { flex: 0 0 auto; min-width: 32px; height: 32px; border-radius: 8px; border: none; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 15px; cursor: pointer; padding: 0 4px; -webkit-appearance: none; appearance: none; display: inline-flex; align-items: center; justify-content: center; }
 .anb.on { background: var(--accent); color: #fff; }
 /* --- Calculateur live (v0.5.10) --- */
@@ -440,7 +441,7 @@
 
 <main id="view"></main>
 <footer>ZenoBE Pro - Outil d'aide à la décision et à la prescription - Ces actes restent la responsabilité du prescripteur - Les doses calculées sont automatiques et doivent être contrôlées.</footer>
-<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.35 Pro — 2026 — copyright cchtrn</div>
+<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.37 Pro — 2026 — copyright cchtrn</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -3088,7 +3089,7 @@ function renderAPropos() {
   html += "</div>";
   html += '<div style="height:14px"></div>';
   html += '<div style="display:grid;gap:8px;font-size:14px">';
-  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Version</span><b>0.5.35 Pro</b></div>';
+  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Version</span><b>0.5.37 Pro</b></div>';
   html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Créateur</span><b>Christophe Chantrain MD, PhD</b></div>';
   html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Institution</span><b>Groupe santé CHC de Liège et Centre CLEA</b></div>';
   html += '<div style="display:flex;justify-content:space-between;padding:8px 2px"><span style="color:var(--muted)">Copyright</span><b>2026 — cchtrn</b></div>';

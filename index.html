@@ -282,7 +282,7 @@
   .b-none { background: #f1f5f9; color: var(--muted); }
   /* ---------- Fiche ---------- */
   .fiche-head { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
-  .fiche-head h1 { flex: 1 1 100%; color: var(--deep); }
+  .fiche-head h1 { flex: 1 1 100%; color: var(--deep); font-weight: 600; }
   .meta-line { color: var(--muted); font-size: 13px; margin: 2px 0 10px; }
   .back { text-decoration: none; color: var(--muted); font-size: 13px; font-weight: 600; display: inline-block; margin-bottom: 10px; }
   .back:hover { color: var(--accent); }
@@ -295,18 +295,29 @@
   .warning-box { background: var(--warn-soft); border: 1px solid #fde68a; color: #92400e; border-radius: 10px; padding: 10px 14px; font-size: 13px; margin-top: 12px; }
   /* ---------- Mode nuit ---------- */
   html.dark { --ok: #34d399; --ok-soft: rgba(52,211,153,.13); --warn: #fbbf24; --warn-soft: rgba(251,191,36,.10); }
-  /* ---------- Effet verre ---------- */
+  /* ---------- Glass (Frost rim) ---------- */
   html.glass .topbar {
-    background: linear-gradient(135deg, color-mix(in srgb, var(--g1) 55%, transparent), color-mix(in srgb, var(--accent) 55%, transparent));
-    -webkit-backdrop-filter: blur(16px) saturate(170%); backdrop-filter: blur(16px) saturate(170%);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--g1) 48%, transparent), color-mix(in srgb, var(--accent) 48%, transparent));
+    -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
+    border-bottom: 1px solid rgba(255,255,255,.45);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 8px 24px rgba(15,23,42,.12);
   }
   html.glass .anbar-sticky {
-    background: color-mix(in srgb, var(--card) 62%, transparent);
-    -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%);
+    background: color-mix(in srgb, var(--card) 55%, transparent);
+    -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
+    border-bottom: 1px solid rgba(255,255,255,.5);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.75);
   }
   html.glass .searchwrap input[type=text] {
     background: color-mix(in srgb, var(--card) 55%, transparent);
-    -webkit-backdrop-filter: blur(12px) saturate(150%); backdrop-filter: blur(12px) saturate(150%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid rgba(255,255,255,.6);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.85);
+  }
+  html.glass .sq-menu {
+    background: color-mix(in srgb, var(--card) 72%, transparent);
+    -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid rgba(255,255,255,.55);
   }
   @media print { html.glass .topbar { background: linear-gradient(135deg, var(--g1), var(--accent)); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 
@@ -359,7 +370,7 @@
 .anrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 24px 8px 10px; border-bottom: 1px solid var(--border); cursor: pointer; }
 .anrow:last-child { border-bottom: none; }
 .anrow:active { background: var(--accent-soft); }
-.anrow .t { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.anrow .t { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 6px; min-width: 0; }
 .anrow .s { font-size: 11px; color: var(--accent); white-space: nowrap; }
 .anrow .anrow-r { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .gl-sector { position: sticky; top: var(--gl-top, 84px); z-index: 5; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 800; padding: 4px 12px; letter-spacing: .4px; text-transform: uppercase; border-bottom: 1px solid var(--border); }
@@ -404,9 +415,9 @@
   <div class="sq-row">
   <div class="brand"><span class="logo" style="font-weight:800;font-size:20px;letter-spacing:.4px">Zeno<span style="color:#E7C55A">BE</span> <span style="background:#E7C55A;color:#123E7C;font-size:10px;font-weight:800;letter-spacing:1px;border-radius:6px;padding:2px 6px;vertical-align:middle;margin-left:2px">PRO</span></span></div>
   <nav class="nav" id="nav">
-    <a href="#/" data-r="/">Médocs</a>
+    <a href="#/" data-r="/">Fiches</a>
     <a href="#/guidelines" data-r="/guidelines">Guidelines</a>
-    <a href="#/biometrie">Normes</a>
+    <a href="#/biometrie">Mesures</a>
   </nav>
   <div class="top-right">
     <a class="count-pill" href="#/reglages/import" id="sync-pill" onclick="syncFromTop();return false;" style="text-decoration:none;display:inline-flex;align-items:center" title="Synchroniser (GitHub)" aria-label="Synchroniser"><svg width="15" height="15" viewBox="0 0 24 24" fill="#fff"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 14.99 20 13.55 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 9.01 4 10.45 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></svg></a>
@@ -429,7 +440,7 @@
 
 <main id="view"></main>
 <footer>ZenoBE Pro - Outil d'aide à la décision et à la prescription - Ces actes restent la responsabilité du prescripteur - Les doses calculées sont automatiques et doivent être contrôlées.</footer>
-<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.33 Pro — 2026 — copyright cchtrn</div>
+<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.35 Pro — 2026 — copyright cchtrn</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1646,9 +1657,8 @@ function renderHome() {
     if (ui.catOpen) {
       var tags = allTags();
       html += '<div class="droplist">';
-      html += '<div class="dropitem' + (!ui.tag ? " on" : "") + '" onclick="setTag(\'\')">Tous les secteurs</div>';
       tags.forEach(function (t) {
-        html += '<div class="dropitem' + (norm(ui.tag) === norm(t) ? " on" : "") + '" onclick="setTag(\'' + esc(t) + '\')">' +
+        html += '<div class="dropitem' + (norm(ui.tag) === norm(t) ? " on" : "") + '" data-t="' + esc(t) + '" onclick="setTagTog(this.getAttribute(\'data-t\'))">' +
           esc(t) + '<span class="m" style="float:right;margin-top:2px">' +
           fiches.filter(function (f) { return f.tags.map(norm).indexOf(norm(t)) >= 0; }).length + " fiche(s)</span></div>";
       });
@@ -1791,6 +1801,7 @@ function toggleFavStar(ev, slug) {
   window.scrollTo(0, sy);
 }
 function setTag(t) { ui.tag = t || ""; ui.catOpen = false; renderHome(); }
+function setTagTog(t) { setTag(t && norm(ui.tag) === norm(t) ? "" : t); }
 function clearFilters() { ui.q = ""; renderHome(); }
 var MED_PICTO = '<svg width="18" height="18" viewBox="0 0 24 24" style="vertical-align:-3px;flex:0 0 auto"><rect x="3" y="8.6" width="18" height="6.8" rx="3.4" fill="none" stroke="var(--accent)" stroke-width="1.8"/><line x1="12" y1="9.4" x2="12" y2="14.6" stroke="var(--accent)" stroke-width="1.8"/></svg>';
 var TAG_PICTO = '<svg width="18" height="18" viewBox="0 0 24 24" style="vertical-align:-3px;flex:0 0 auto"><path d="M3 12 L12 3 h8 a1 1 0 0 1 1 1 v8 l-9 9 z" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round"/><circle cx="16.5" cy="7.5" r="1.6" fill="var(--accent)"/></svg>';
@@ -1879,6 +1890,7 @@ function toggleGlFavStar(ev, slug) {
   window.scrollTo(0, sy);
 }
 function setGlTag(t) { glUi.tag = t || ""; glUi.catOpen = false; renderGuidelines(); }
+function setGlTagTog(t) { setGlTag(t && glUi.tag === t ? "" : t); }
 function clearGlFilters() { glUi.q = ""; renderGuidelines(); }
 function glSuggTag(t) {
   var box = document.getElementById("search-sugg");
@@ -1990,9 +2002,8 @@ function renderGuidelines() {
       guides.forEach(function (g) { glTags(g).forEach(function (t) { if (isHiddenSecteurTag(t)) return; if (tags.indexOf(t) < 0) tags.push(t); }); });
       tags.sort(function (a, b) { return a.localeCompare(b, "fr"); });
       html += '<div class="droplist">';
-      html += '<div class="dropitem' + (!glUi.tag ? " on" : "") + '" onclick="setGlTag(\'\')">Tous les secteurs</div>';
       tags.forEach(function (t) {
-        html += '<div class="dropitem' + (glUi.tag === t ? " on" : "") + '" onclick="setGlTag(\'' + esc(t) + '\')">' + esc(t) +
+        html += '<div class="dropitem' + (glUi.tag === t ? " on" : "") + '" data-t="' + esc(t) + '" onclick="setGlTagTog(this.getAttribute(\'data-t\'))">' + esc(t) +
           '<span class="m" style="float:right;margin-top:2px">' +
           guides.filter(function (g) { return glTags(g).indexOf(t) >= 0; }).length + " fiche(s)</span></div>";
       });
@@ -3077,7 +3088,7 @@ function renderAPropos() {
   html += "</div>";
   html += '<div style="height:14px"></div>';
   html += '<div style="display:grid;gap:8px;font-size:14px">';
-  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Version</span><b>0.5.33 Pro</b></div>';
+  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Version</span><b>0.5.35 Pro</b></div>';
   html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Créateur</span><b>Christophe Chantrain MD, PhD</b></div>';
   html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Institution</span><b>Groupe santé CHC de Liège et Centre CLEA</b></div>';
   html += '<div style="display:flex;justify-content:space-between;padding:8px 2px"><span style="color:var(--muted)">Copyright</span><b>2026 — cchtrn</b></div>';
@@ -3154,9 +3165,9 @@ function renderReglInterface() {
   html += "<div style='height:18px'></div><h3>Mode nuit</h3>";
   html += "<p style='font-size:13px;color:var(--muted);margin:4px 0 10px'>Affichage sombre — confort des gardes de nuit. Mémorisé sur cet appareil.</p>";
   html += '<button class="btn' + (darkMode ? "" : " btn-primary") + '" onclick="setDark(false)">Jour</button> <button class="btn' + (darkMode ? " btn-primary" : "") + '" onclick="setDark(true)">Nuit</button>';
-  html += "<div style='height:18px'></div><h3>Effet verre</h3>";
-  html += "<p style='font-size:13px;color:var(--muted);margin:4px 0 10px'>Surfaces de navigation translucides et l\u00e9g\u00e8rement flout\u00e9es (en-t\u00eate, recherche, barre de lettres) \u2014 style \u00ab Liquid Glass \u00bb. Les fiches et tableaux restent opaques. M\u00e9moris\u00e9 sur cet appareil.</p>";
-  html += '<button class="btn' + (glassMode ? "" : " btn-primary") + '" onclick="setGlass(false)">Classique</button> <button class="btn' + (glassMode ? " btn-primary" : "") + '" onclick="setGlass(true)">Verre</button>';
+  html += "<div style='height:18px'></div><h3>Glass</h3>";
+  html += "<p style='font-size:13px;color:var(--muted);margin:4px 0 10px'>Surfaces de navigation translucides avec flou renforc\u00e9 et liser\u00e9 lumineux (bandeau, recherche, barre de lettres, menu \u2630) \u2014 style \u00ab Frost rim \u00bb. Les fiches et tableaux restent opaques. M\u00e9moris\u00e9 sur cet appareil.</p>";
+  html += '<button class="btn' + (glassMode ? "" : " btn-primary") + '" onclick="setGlass(false)">Classique</button> <button class="btn' + (glassMode ? " btn-primary" : "") + '" onclick="setGlass(true)">Glass</button>';
   html += "<div style='height:18px'></div><h3>Taille du texte</h3>";
   html += "<p style='font-size:13px;color:var(--muted);margin:4px 0 10px'>Agrandit tout l'affichage (100 / 110 / 120 %).</p>";
   html += [100, 110, 120].map(function (v) {

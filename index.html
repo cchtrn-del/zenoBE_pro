@@ -397,9 +397,9 @@
 .topbar .searchbar input[type=text]::placeholder { color: rgba(255,255,255,.78); -webkit-text-fill-color: rgba(255,255,255,.78); }
 .sq-x { position: absolute; right: 40px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border: 0; border-radius: 50%; background: rgba(255,255,255,.30); color: #fff; cursor: pointer; display: none; align-items: center; justify-content: center; padding: 0; }
 .sq-x.show { display: flex; }
-.sq-burger { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border: 0; background: transparent; color: #fff; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+.sq-burger { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border: 0; background: transparent; color: #fff; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; touch-action: none; } /* v0.4.63 : iOS ne revendique pas le geste comme defilement */
 .sq-burger.held { background: rgba(255,255,255,.32); }
-.sq-menu { position: absolute; top: calc(100% + 6px); right: 0; min-width: 190px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px rgba(15,23,42,.18); padding: 5px; display: none; z-index: 80; }
+.sq-menu { position: absolute; top: calc(100% + 6px); right: 0; min-width: 190px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px rgba(15,23,42,.18); padding: 5px; display: none; z-index: 80; touch-action: none; }
 .sq-menu.open { display: block; }
 .sq-mi { display: flex; align-items: center; padding: 10px 11px; border-radius: 9px; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; }
 .sq-ico { color: var(--accent); display: inline-flex; margin-right: 9px; flex: 0 0 auto; }
@@ -440,8 +440,8 @@
 </div>
 
 <main id="view"></main>
-<footer>ZenoBE Pro - Outil d'aide à la décision et à la prescription - Ces actes restent la responsabilité du prescripteur - Les doses calculées sont automatiques et doivent être contrôlées.</footer>
-<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.40 Pro — 2026 — copyright cchtrn</div>
+<footer>ZenoBE Pro - Outil d'aide à la décision et à la prescription - Ces actes restent la responsabilité du prescripteur.</footer>
+<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.42 Pro — 2026 — copyright cchtrn</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -2213,6 +2213,8 @@ function sqDocUp(ev) {
   }
 }
 document.addEventListener("mousemove", sqDocMove); /* v0.4.60 : glisse souris suivi comme le doigt */
+document.addEventListener("pointermove", sqDocMove); /* v0.4.63 : pointeur unifie souris + tactile (Safari recent) */
+document.addEventListener("touchmove", sqTouchMove, { passive: false }); /* v0.4.63 : iOS livre le toucher au burger, il faut l'ecouter au document */
 document.addEventListener("mouseup", sqDocUp);
 document.addEventListener("touchend", sqDocUp);
 document.addEventListener("touchcancel", sqDocUp);
@@ -2554,7 +2556,7 @@ function zenobePdfBytes(title, md, meta) {
   if (ops.length || !pages.length) closePage();
   var d = new Date();
   var dstr = ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2) + "/" + d.getFullYear();
-  var foot = pdfLatin("Généré par " + BRAND + " - " + dstr + " - Les doses calculées sont automatiques et doivent être contrôlées");
+  var foot = pdfLatin("Généré par " + BRAND + " - " + dstr + "");
   for (var pw = 0; pw < pages.length; pw++) {
     var fops = pages[pw];
     fops.push("BT /F1 8 Tf 0.45 g 1 0 0 1 " + n2(M) + " 30 Tm (" + pdfEsc(foot) + ") Tj ET");
@@ -2772,7 +2774,7 @@ function renderCalculateur() {
     '<div id="calc-duree-wrap" style="display:none"><label>Durée perfusion (h)</label><input type="number" id="calc-duree" step="0.5" min="0" placeholder="ex : 24" oninput="computeDose()"/></div>' +
     "<div></div></div></details>";
   html += '<div id="calc-result"></div>';
-  html += '<div class="warning-box"><strong>Avertissement :</strong> résultat calculé automatiquement — à contrôler face à la fiche et au référentiel officiel (maximum de doses, forme galénique, fonction rénale…).</div>';
+  html += '<div class="warning-box"><strong>Avertissement :</strong> les résultats sont calculés automatiquement — il est la responsabilité du prescripteur de les contrôler en fonction des référentiels officiels (maximum de doses, forme galénique, fonction rénale…).</div>';
   html += "</div>";
   view.innerHTML = html;
   var sel = document.getElementById("calc-fiche");
@@ -3097,22 +3099,31 @@ function reglBack() {
 
 function renderAPropos() {
   var html = reglBack() + '<div class="card"><div class="page-title">' + RG_ICO.info + " À propos de ZenoBE Pro</div>";
-  html += '<div style="text-align:center;padding:10px 0 4px">';
-  html += '<div style="font-size:26px;font-weight:800;color:var(--deep)">Zeno<span style="color:var(--accent)">BE</span> <span style="background:#E7C55A;color:#123E7C;font-size:13px;font-weight:800;border-radius:6px;padding:2px 8px;vertical-align:middle">PRO</span></div>';
-  html += '<div style="font-size:13px;color:var(--muted);margin-top:4px">Fiches médicaments &amp; guidelines pédiatriques — édition Pro</div>';
+  html += '<div style="text-align:center;padding:14px 0 2px">';
+  html += '<div style="font-size:28px;font-weight:800;color:var(--deep);letter-spacing:.5px">Zeno<span style="color:var(--accent)">BE</span> <span style="background:#E7C55A;color:#123E7C;font-size:13px;font-weight:800;border-radius:6px;padding:2px 8px;vertical-align:middle">PRO</span></div>';
+  html += '<div style="font-size:13px;color:var(--muted);margin-top:4px">Vade-mecum num\u00e9rique de p\u00e9diatrie — édition Pro</div>';
   html += "</div>";
-  html += '<div style="height:14px"></div>';
-  html += '<div style="display:grid;gap:8px;font-size:14px">';
-  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Version</span><b>0.5.40 Pro</b></div>';
-  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Créateur</span><b>Christophe Chantrain MD, PhD</b></div>';
-  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Institution</span><b>Groupe santé CHC de Liège et Centre CLEA</b></div>';
-  html += '<div style="display:flex;justify-content:space-between;padding:8px 2px"><span style="color:var(--muted)">Copyright</span><b>2026 — cchtrn</b></div>';
-  html += '<div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Empreinte d\u2019int\u00e9grit\u00e9</span><button class="btn" style="padding:4px 10px;font-size:12px" onclick="verifPrint()">V\u00e9rifier</button></div>';
-  html += '<div id="print-out" style="font-size:12.5px;color:var(--muted);padding:4px 2px 6px;word-break:break-all"></div>';
-
+  html += '<div style="height:6px"></div>';
+  html += '<div style="font-size:13.5px;line-height:1.6;color:var(--ink);padding:2px 2px 0">';
+  html += "<p style='margin:0 0 10px'>ZenoBE est une application d\u2019aide \u00e0 la d\u00e9cision et \u00e0 la prescription clinique. Il est une forme de vade-mecum num\u00e9rique qui reprend des recommandations et des normes p\u00e9diatriques bas\u00e9es sur des \u00e9l\u00e9ments publi\u00e9s et valid\u00e9s. Certaines fiches ont parfois \u00e9t\u00e9 synth\u00e9tis\u00e9es par des agents d\u2019intelligence artificielle.</p>";
+  html += "<p style='margin:0 0 10px'>L\u2019\u00e9tude des interactions m\u00e9dicamenteuses repose sur le site Drugs.com, bas\u00e9 sur le march\u00e9 nord-am\u00e9ricain. Il est ind\u00e9pendant de ZenoBE : il est d\u2019ailleurs recommand\u00e9 d\u2019y encoder les noms des substances en anglais.</p>";
   html += "</div>";
-  html += '<p class="field-note" style="margin-top:14px">Application locale et hors ligne : les fiches sont conservées sur cet appareil et mises à jour depuis votre coffre Obsidian via GitHub.</p>';
-  html += '<p class="field-note">Interactions : analyse via le site externe Drugs.com (marché américain) — noms anglais recommandés.</p>';
+  html += '<div class="warning-box" style="text-align:center"><b>La prescription et la d\u00e9marche clinique restent la responsabilit\u00e9 du m\u00e9decin ou du soignant.</b></div>';
+  html += '<div style="margin-top:16px">';
+  html += '<div style="font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Version &amp; int\u00e9grit\u00e9</div>';
+  html += '<div style="border:1px solid var(--border);border-radius:12px;padding:2px 12px">';
+  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:9px 0"><span style="color:var(--muted)">Version</span><b>0.5.42 Pro</b></div>';
+  html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0"><span style="color:var(--muted)">Empreinte d\u2019int\u00e9grit\u00e9</span><button class="btn" style="padding:4px 10px;font-size:12px" onclick="verifPrint()">V\u00e9rifier</button></div>';
+  html += '<div id="print-out" style="font-size:12.5px;color:var(--muted);padding:0 2px 8px;word-break:break-all"></div>';
+  html += "</div></div>";
+  html += '<div style="margin-top:14px">';
+  html += '<div style="font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin-bottom:6px">D\u00e9veloppement</div>';
+  html += '<div style="border-left:3px solid var(--accent);padding:2px 0 2px 12px">';
+  html += '<div style="font-size:13.5px;font-weight:700">Christophe Chantrain, MD, PhD</div>';
+  html += '<div style="font-size:12.5px;color:var(--muted);line-height:1.55;margin-top:3px">Clinique MontLegia \u2014 Groupe Sant\u00e9 CHC, Li\u00e8ge<br/>H\u00e9mato-oncologie p\u00e9diatrique, Centre CLEA<br/><span style="font-size:11.5px">Groupe Sant\u00e9 CHC, Li\u00e8ge et Cliniques Universitaires Saint-Luc, Bruxelles</span><br/>\u00c9quipe de Soins Palliatifs P\u00e9diatriques Luciole \u2014 Groupe Sant\u00e9 CHC, Li\u00e8ge</div>';
+  html += "</div></div>";
+  html += '<p class="field-note" style="margin-top:14px">Application locale et hors ligne : les fiches sont conserv\u00e9es sur cet appareil et mises \u00e0 jour depuis votre coffre Obsidian via GitHub.</p>';
+  html += '<div style="text-align:center;font-size:11.5px;color:var(--muted);margin-top:8px">2026 \u2014 cchtrn</div>';
   html += "</div>";
   view.innerHTML = html;
 }

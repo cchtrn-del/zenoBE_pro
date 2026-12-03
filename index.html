@@ -39,20 +39,22 @@
   .topbar {
     position: sticky; top: 0; z-index: 30;
     background: linear-gradient(135deg, var(--g1), var(--accent)); border-bottom: none;
-    display: flex; align-items: center; gap: 14px; padding: 10px 16px; flex-wrap: wrap;
+    display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 10px 16px 0;
   }
+  .sq-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
   .brand { display: flex; align-items: center; gap: 8px; } .brand .logo-h { height: 42px; width: auto; display: block; }
   /* Bandeau enfant « Normes et mesures » : reste visible sous la topbar en défilant */
   .nm-band {
-    position: sticky; top: 62px; z-index: 25;
+    position: sticky; top: var(--nm-top, 62px); z-index: 25;
     box-shadow: 0 6px 14px rgba(15,23,42,.10);
   }
   @media (max-width: 700px) {
-    .topbar { flex-wrap: wrap; gap: 8px 10px; padding: 8px 12px; }
+    .topbar { padding: 8px 12px 0; }
+    .sq-row { gap: 8px 10px; }
     .brand { order: 1; }
     .top-right { order: 2; margin-left: auto; }
     .nav { order: 3; flex-basis: 100%; }
-    .nm-band { top: 84px; }
+    .nm-band { top: var(--nm-top, 84px); }
   } /* smartphone : logo + boutons sur la 1re ligne, navigation sur la 2e */
   .brand .logo { font-size: 20px; color: #fff; }
   .nav { display: flex; gap: 4px; }
@@ -372,39 +374,62 @@
 /* --- Calculateur live (v0.5.10) --- */
 #calc-adv { margin-top: 12px; border: 1px dashed var(--border); border-radius: 11px; padding: 10px; }
 #calc-adv summary { cursor: pointer; font-weight: 700; color: var(--accent); font-size: 13px; }
-/* --- v0.4.51 : barre de recherche améliorée (variante A) --- */
+/* --- v0.4.52 : barre de recherche globale dans le bandeau (variante A) --- */
 .searchbar { position: relative; }
 .searchbar input[type=text] { padding-right: 64px; }
-.sq-x { position: absolute; right: 40px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--soft); color: var(--deep); font-size: 13px; line-height: 1; cursor: pointer; display: none; align-items: center; justify-content: center; padding: 0; }
+.sq-topline { padding: 10px 0 12px; }
+.sq-loupe { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); display: flex; color: #fff; opacity: .85; pointer-events: none; }
+.topbar .searchbar input[type=text] { padding-left: 34px; }
+.sq-topline .searchwrap { margin-bottom: 0; }
+.topbar .searchbar input[type=text] { background: rgba(255,255,255,.18); color: #fff; border: 1px solid rgba(255,255,255,.25); }
+.topbar .searchbar input[type=text]::placeholder { color: rgba(255,255,255,.78); -webkit-text-fill-color: rgba(255,255,255,.78); }
+.sq-x { position: absolute; right: 40px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border: 0; border-radius: 50%; background: rgba(255,255,255,.30); color: #fff; cursor: pointer; display: none; align-items: center; justify-content: center; padding: 0; }
 .sq-x.show { display: flex; }
-.sq-burger { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border: 0; background: transparent; color: var(--deep); border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
-.sq-burger.held { background: var(--soft); }
-.sq-menu { position: absolute; top: calc(100% + 6px); right: 0; min-width: 190px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px rgba(15,23,42,.15); padding: 5px; display: none; z-index: 70; }
+.sq-burger { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border: 0; background: transparent; color: #fff; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+.sq-burger.held { background: rgba(255,255,255,.32); }
+.sq-menu { position: absolute; top: calc(100% + 6px); right: 0; min-width: 190px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px rgba(15,23,42,.18); padding: 5px; display: none; z-index: 80; }
 .sq-menu.open { display: block; }
-.sq-mi { padding: 10px 11px; border-radius: 9px; font-size: 14px; font-weight: 600; cursor: pointer; }
-.sq-mi:hover, .sq-mi:active { background: var(--soft); }
-.searchwrap.sq-sticky { position: sticky; top: 0; z-index: 46; background: var(--bg); padding: 6px 0 10px; }
+.sq-mi { display: flex; align-items: center; padding: 10px 11px; border-radius: 9px; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.sq-ico { color: var(--accent); display: inline-flex; margin-right: 9px; flex: 0 0 auto; }
+.sq-mi:hover, .sq-mi:active, .sq-mi.hov { background: var(--soft); color: var(--accent); }
+.sq-chipbar { padding: 0 0 10px; }
+.sq-chip { display: inline-flex; align-items: center; gap: 8px; background: var(--soft); color: var(--accent); border-radius: 999px; padding: 5px 7px 5px 13px; font-size: 13px; font-weight: 700; }
+.sq-chip .sq-ico { margin-right: 0; }
+.sq-chip button { border: 0; background: transparent; color: var(--accent); cursor: pointer; display: flex; padding: 2px; margin-left: 2px; }
 </style>
 </head>
 <body>
 
 <div class="topbar">
+  <div class="sq-row">
   <div class="brand"><span class="logo" style="font-weight:800;font-size:20px;letter-spacing:.4px">Zeno<span style="color:#E7C55A">BE</span> <span style="background:#E7C55A;color:#123E7C;font-size:10px;font-weight:800;letter-spacing:1px;border-radius:6px;padding:2px 6px;vertical-align:middle;margin-left:2px">PRO</span></span></div>
   <nav class="nav" id="nav">
-    <a href="#/" data-r="/">Fiches</a>
+    <a href="#/" data-r="/">Médocs</a>
     <a href="#/guidelines" data-r="/guidelines">Guidelines</a>
-    <a href="#/biometrie">Normes et mesures</a>
+    <a href="#/biometrie">Normes</a>
   </nav>
   <div class="top-right">
     <a class="count-pill" href="#/reglages/import" id="sync-pill" onclick="syncFromTop();return false;" style="text-decoration:none;display:inline-flex;align-items:center" title="Synchroniser (GitHub)" aria-label="Synchroniser"><svg width="15" height="15" viewBox="0 0 24 24" fill="#fff"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 14.99 20 13.55 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 9.01 4 10.45 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></svg></a>
     <a class="count-pill" href="#/calculateur" style="text-decoration:none;display:inline-flex;align-items:center" title="Calculateur de doses" aria-label="Calculateur de doses"><svg width="15" height="15" viewBox="0 0 24 24" fill="#fff"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 4v2h10V6H7zm0 5h3v3H7v-3zm5 0h3v3h-3v-3zm5 0h2v3h-2v-3zM7 16h3v3H7v-3zm5 0h3v3h-3v-3zm5 0h2v3h-2v-3z"/></svg></a>
     <a class="count-pill" href="#/reglages" style="text-decoration:none;display:inline-flex;align-items:center" title="Réglages" aria-label="Réglages"><svg width="15" height="15" viewBox="0 0 24 24" fill="#fff"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.63-.07.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></a>
   </div>
+  </div>
+  <div class="sq-topline"><div class="searchwrap"><div class="searchbar">
+      <span class="sq-loupe"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></span>
+      <input type="text" id="search" placeholder="Rechercher un médicament, une indication, une dose…"/>
+      <button type="button" class="sq-x" id="sq-x" onclick="sqClear()" title="Réinitialiser la recherche" aria-label="Effacer la recherche"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button type="button" class="sq-burger" id="sq-burger" onmousedown="sqHoldStart(event)" ontouchstart="sqHoldStart(event)" title="Favoris, secteurs, récents"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <div class="sq-menu" id="sq-menu">
+        <div class="sq-mi" id="sq-mi-fav" data-key="fav" onmouseenter="sqHover('fav')" onmousemove="sqHover('fav')" ontouchmove="sqTouchMove(event)" onmouseup="sqCommit('fav',event)"><span class="sq-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></span>Favoris</div>
+        <div class="sq-mi" id="sq-mi-cats" data-key="cats" onmouseenter="sqHover('cats')" onmousemove="sqHover('cats')" ontouchmove="sqTouchMove(event)" onmouseup="sqCommit('cats',event)"><span class="sq-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.4" fill="currentColor" stroke="none"/></svg></span>Secteurs</div>
+        <div class="sq-mi" id="sq-mi-recent" data-key="recent" onmouseenter="sqHover('recent')" onmousemove="sqHover('recent')" ontouchmove="sqTouchMove(event)" onmouseup="sqCommit('recent',event)"><span class="sq-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></span>Récents</div>
+      </div>
+    </div><div id="search-sugg" class="sugg" style="display:none"></div></div></div>
 </div>
 
 <main id="view"></main>
 <footer>ZenoBE Pro - Outil d'aide à la décision et à la prescription - Ces actes restent la responsabilité du prescripteur - Les doses calculées sont automatiques et doivent être contrôlées.</footer>
-<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.29 Pro — 2026 — copyright cchtrn</div>
+<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.33 Pro — 2026 — copyright cchtrn</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1518,7 +1543,7 @@ function allTags() {
 }
 
 function render() {
-  try { renderInner(); }
+  try { renderInner(); sqSyncBar(); }
   catch (e) {
     try {
       var v = document.getElementById("view");
@@ -1531,8 +1556,6 @@ function render() {
 }
 function renderInner() {
   var h = window.location.hash || "#/";
-  if (h === "#/" && lastRenderHash.indexOf("#/fiche/") === 0) ui.q = "";
-  if (h === "#/guidelines" && lastRenderHash.indexOf("#/guideline/") === 0) glUi.q = "";
   lastRenderHash = h;
   if (h.indexOf("#/guideline/") !== 0) glCur = null;
   document.querySelectorAll("#nav a").forEach(function (a) {
@@ -1581,15 +1604,7 @@ function renderHome() {
       '<a class="btn btn-primary" href="#/reglages/import">📥 Importer mes fiches</a></div></div>';
     view.innerHTML = html; return;
   }
-  html += '<div class="searchwrap"><div class="searchbar"><input type="text" id="search" placeholder="🔎 Rechercher un médicament, une indication, une dose…" value="' + esc(ui.q) + '"/>' +
-    '<button type="button" class="sq-x' + (ui.q ? ' show' : '') + '" onclick="searchClear()" title="Réinitialiser la recherche" aria-label="Effacer la recherche">✕</button>' +
-    '<button type="button" class="sq-burger" onmousedown="sqHoldStart(\'med\',event)" ontouchstart="sqHoldStart(\'med\',event)" onmouseup="sqHoldEnd()" ontouchend="sqHoldEnd()" ontouchcancel="sqHoldEnd()" title="Favoris, secteurs, récents">' + SQ_BURGER + '</button>' +
-    sqMenuHtml("sq-menu", "med") + '</div><div id="search-sugg" class="sugg" style="display:none"></div></div>';
-  html += '<div class="tabbar">' +
-    '<button class="' + (ui.tab === "fav" ? "on" : "") + '" onclick="setTab(\'fav\')">' + zenTile(ZENOBE_PICTOS.favoris, true) + 'Favoris</button>' +
-    '<button class="' + (ui.tab === "cats" ? "on" : "") + '" onclick="setTab(\'cats\')">' + zenTile(ZENOBE_PICTOS.secteurs, true) + 'Secteurs</button>' +
-    '<button class="' + (ui.tab === "recent" ? "on" : "") + '" onclick="setTab(\'recent\')">' + zenTile(ZENOBE_PICTOS.recents, true) + 'Récents</button>' +
-    "</div>";
+  html += sqChipHtml("med");
 
 
   var sect = function (title, cardsHtml) {
@@ -1712,12 +1727,7 @@ function renderHome() {
     }
   }
   view.innerHTML = html;
-  var s = document.getElementById("search");
-  if (s) {
-    s.addEventListener("input", function () { ui.q = s.value; renderHome(); var s2 = document.getElementById("search"); if (s2) { s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length); } });
-  }
   updateSearchSugg();
-  sqApply();
   anLayout();
 }
 
@@ -1763,6 +1773,7 @@ function anLayout() {
     var bh = bar ? bar.offsetHeight : 0;
     document.documentElement.style.setProperty("--lh-top", (h + bh) + "px");
     document.documentElement.style.setProperty("--gl-top", h + "px");
+    document.documentElement.style.setProperty("--nm-top", h + "px");
   } catch (e) {}
 }
 function openFiche(slug) {
@@ -1778,15 +1789,6 @@ function toggleFavStar(ev, slug) {
   var sy = window.scrollY || window.pageYOffset || 0;
   render();
   window.scrollTo(0, sy);
-}
-function setTab(t) {
-  if (t === "cats") {
-    if (ui.tab === "cats") { ui.catOpen = !ui.catOpen; }
-    else { ui.tab = "cats"; ui.catOpen = true; }
-  } else {
-    ui.tab = (ui.tab === t) ? "" : t;
-  }
-  renderHome();
 }
 function setTag(t) { ui.tag = t || ""; ui.catOpen = false; renderHome(); }
 function clearFilters() { ui.q = ""; renderHome(); }
@@ -1876,24 +1878,15 @@ function toggleGlFavStar(ev, slug) {
   render();
   window.scrollTo(0, sy);
 }
-function setGlTab(t) {
-  if (t === "cats") {
-    if (glUi.tab === "cats") { glUi.catOpen = !glUi.catOpen; }
-    else { glUi.tab = "cats"; glUi.catOpen = true; }
-  } else {
-    glUi.tab = (glUi.tab === t) ? "" : t;
-  }
-  renderGuidelines();
-}
 function setGlTag(t) { glUi.tag = t || ""; glUi.catOpen = false; renderGuidelines(); }
 function clearGlFilters() { glUi.q = ""; renderGuidelines(); }
 function glSuggTag(t) {
-  var box = document.getElementById("gl-search-sugg");
+  var box = document.getElementById("search-sugg");
   if (box) box.style.display = "none";
   setGlTag(t);
 }
 function updateGlSugg() {
-  var box = document.getElementById("gl-search-sugg");
+  var box = document.getElementById("search-sugg");
   if (!box) return;
   var q = norm(glUi.q);
   if (!q) { box.innerHTML = ""; box.style.display = "none"; return; }
@@ -1913,7 +1906,7 @@ function updateGlSugg() {
   box.style.display = html ? "block" : "none";
 }
 function glSuggPick(slug) {
-  var box = document.getElementById("gl-search-sugg");
+  var box = document.getElementById("search-sugg");
   if (box) box.style.display = "none";
   window.location.hash = "#/guideline/" + encodeURIComponent(slug);
 }
@@ -1974,15 +1967,7 @@ function renderGuidelines() {
       "Utilisez <a href='#/reglages/import'>Réglages → Importer / Synchroniser</a> pour télécharger le dossier « _4.fichesguidelines » du dépôt Compendium.</div></div>";
     view.innerHTML = html; return;
   }
-  html += '<div class="searchwrap"><div class="searchbar"><input type="text" id="gl-search" placeholder="🔎 Rechercher une guideline, un secteur, un sujet…" value="' + esc(glUi.q) + '"/>' +
-    '<button type="button" class="sq-x' + (glUi.q ? ' show' : '') + '" onclick="glSearchClear()" title="Réinitialiser la recherche" aria-label="Effacer la recherche">✕</button>' +
-    '<button type="button" class="sq-burger" onmousedown="sqHoldStart(\'gl\',event)" ontouchstart="sqHoldStart(\'gl\',event)" onmouseup="sqHoldEnd()" ontouchend="sqHoldEnd()" ontouchcancel="sqHoldEnd()" title="Favoris, secteurs, récents">' + SQ_BURGER + '</button>' +
-    sqMenuHtml("gl-sq-menu", "gl") + '</div><div id="gl-search-sugg" class="sugg" style="display:none"></div></div>';
-  html += '<div class="tabbar">' +
-    '<button class="' + (glUi.tab === "fav" ? "on" : "") + '" onclick="setGlTab(\'fav\')">' + zenTile(ZENOBE_PICTOS.favoris, true) + 'Favoris</button>' +
-    '<button class="' + (glUi.tab === "cats" ? "on" : "") + '" onclick="setGlTab(\'cats\')">' + zenTile(ZENOBE_PICTOS.secteurs, true) + 'Secteurs</button>' +
-    '<button class="' + (glUi.tab === "recent" ? "on" : "") + '" onclick="setGlTab(\'recent\')">' + zenTile(ZENOBE_PICTOS.recents, true) + 'Récents</button>' +
-    "</div>";
+  html += sqChipHtml("gl");
   var sect = function (title, cardsHtml) {
     return "<p class='sectp' style='font-size:12.5px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px'>" + title + "</p>" + cardsHtml + "<div style='height:16px'></div>";
   };
@@ -2028,12 +2013,7 @@ function renderGuidelines() {
     html += '<div class="empty">' + (q || glUi.tag ? "Aucune fiche guideline ne correspond." : "Aucune fiche guideline.") + "</div>";
   }
   view.innerHTML = html;
-  var s = document.getElementById("gl-search");
-  if (s) {
-    s.addEventListener("input", function () { glUi.q = s.value; renderGuidelines(); var s2 = document.getElementById("gl-search"); if (s2) { s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length); } });
-  }
   updateGlSugg();
-  sqApply();
   anLayout();
 }
 function renderGuideView(slug) {
@@ -2050,7 +2030,7 @@ function renderGuideView(slug) {
   if (g.updated) meta.push("MAJ : " + esc(g.updated));
   var isAVg = (g.tags || []).some(function (t) { return normKey(t) === "a_valider"; }); /* v0.5.14 */
   var tags = g.tags.map(function (t) { return normKey(t) === "a_valider" ? '<span class="tagchip" style="background:#b45309;color:#fff">À valider</span>' : '<span class="tagchip">' + esc(t) + "</span>"; }).join(" ");
-  var html = topBarHtml("gl");
+  var html = "";
   html += '<div class="card">';
   html += '<div class="fiche-head"><h1>' + esc(g.title) + "</h1></div>";
   if (isAVg) html += '<div style="background:#fff7ed;border:1px solid #b45309;color:#7c2d12;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13px">Fiche en attente de validation par le Dr Chantrain — invisible dans ZenoBE normale.</div>';
@@ -2127,95 +2107,140 @@ var ACT_SVG = {
 };
 
 /* ================================================================
-   v0.4.51 — Barre de recherche améliorée (variante A)
-   ✕ réinitialise la recherche ; ☰ (3 lignes) : pression maintenue =
-   menu Favoris / Secteurs / Récents, la section correspondante
-   s'affiche en tête de liste tant que la pression est maintenue ;
-   relâchement : retour à l'affichage précédent.
+   v0.4.52 — Barre de recherche globale dans le bandeau coloré
+   (variante A). ✕ réinitialise la recherche ; ☰ (3 lignes) :
+   pression (ou tap) → menu Favoris / Secteurs / Récents ;
+   relâcher sur une entrée = la section RESTE affichée (puce ✕
+   pour revenir) ; relâcher ailleurs = aucun changement.
+   Barre présente en permanence (accueil, fiche, calculateur).
 ================================================================ */
-var SQ_BURGER = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
 var CALC_HEAD_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" style="flex:0 0 auto"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 4v2h10V6H7zm0 5h3v3H7v-3zm5 0h3v3h-3v-3zm5 0h2v3h-2v-3zM7 16h3v3H7v-3zm5 0h3v3h-3v-3zm5 0h2v3h-2v-3z"/></svg>';
-var sqHold = { on: false, view: "", key: "", prevTab: "" };
-function sqMenuHtml(id, view) {
-  function it(key, label) {
-    return '<div class="sq-mi" data-key="' + key + '" onmouseenter="sqHover(\'' + view + '\',\'' + key + '\')" onmousemove="sqHover(\'' + view + '\',\'' + key + '\')" ontouchmove="sqTouchMove(event,\'' + view + '\')">' + label + '</div>';
-  }
-  return '<div class="sq-menu" id="' + id + '">' + it("fav", "⭐ Favoris") + it("cats", "🏷️ Secteurs") + it("recent", "🕘 Récents") + '</div>';
-}
+var SQ_STAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg>';
+var SQ_TAG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.4" fill="currentColor" stroke="none"/></svg>';
+var SQ_CLOCK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>';
+var SQ_X = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+var SQ_MENUS = { fav: { label: "Favoris", icon: SQ_STAR }, cats: { label: "Secteurs", icon: SQ_TAG }, recent: { label: "Récents", icon: SQ_CLOCK } };
+var sqHold = false, sqOpen = false, sqHoverKey = "";
+function sqCorpus() { return window.location.hash.indexOf("#/guideline") === 0 ? "gl" : "med"; }
 function sqApply() {
-  ["med", "gl"].forEach(function (v) {
-    var menu = document.getElementById(v === "gl" ? "gl-sq-menu" : "sq-menu");
-    var burger = document.getElementById(v === "gl" ? "gl-sq-burger" : "sq-burger");
-    var active = sqHold.on && sqHold.view === v;
-    if (menu) menu.classList.toggle("open", active);
-    if (burger) burger.classList.toggle("held", active);
+  var m = document.getElementById("sq-menu");
+  var b = document.getElementById("sq-burger");
+  if (m) m.classList.toggle("open", sqOpen);
+  if (b) b.classList.toggle("held", sqHold);
+  ["fav", "cats", "recent"].forEach(function (k) {
+    var el = document.getElementById("sq-mi-" + k);
+    if (el) el.classList.toggle("hov", sqHold && sqHoverKey === k);
   });
 }
-function sqHoldStart(view, ev) {
-  if (ev && ev.preventDefault) ev.preventDefault();
-  if (sqHold.on) return;
-  sqHold.on = true; sqHold.view = view; sqHold.key = "";
-  sqHold.prevTab = view === "gl" ? glUi.tab : ui.tab;
+function sqHoldStart(ev) {
+  if (ev && ev.type === "touchstart" && ev.preventDefault) ev.preventDefault();
+  sqHold = true; sqOpen = true; sqHoverKey = "";
   sqApply();
 }
-function sqHoldEnd() {
-  if (!sqHold.on) return;
-  var view = sqHold.view;
-  sqHold.on = false; sqHold.key = ""; sqHold.view = "";
-  if (view === "gl") { glUi.tab = sqHold.prevTab; renderGuidelines(); }
-  else { ui.tab = sqHold.prevTab; renderHome(); }
+function sqHover(key) {
+  if (!sqHold || sqHoverKey === key) return;
+  sqHoverKey = key; sqApply();
 }
-function sqHover(view, key) {
-  if (!sqHold.on || sqHold.view !== view || sqHold.key === key) return;
-  sqHold.key = key;
-  if (view === "gl") { glUi.tab = key; glUi.catOpen = key === "cats"; renderGuidelines(); }
-  else { ui.tab = key; ui.catOpen = key === "cats"; renderHome(); }
-}
-function sqTouchMove(ev, view) {
-  if (!sqHold.on) return;
+function sqTouchMove(ev) {
+  if (!sqHold) return;
   if (ev.preventDefault) ev.preventDefault();
   var t = ev.touches && ev.touches[0];
   if (!t || !document.elementFromPoint) return;
   var el = document.elementFromPoint(t.clientX, t.clientY);
   var mi = el && el.closest ? el.closest(".sq-mi") : null;
-  if (mi) sqHover(view, mi.getAttribute("data-key"));
+  if (mi) sqHover(mi.getAttribute("data-key"));
+  else if (sqHoverKey) { sqHoverKey = ""; sqApply(); }
 }
-document.addEventListener("mouseup", sqHoldEnd);
-document.addEventListener("touchend", sqHoldEnd);
-document.addEventListener("touchcancel", sqHoldEnd);
-function searchClear() {
-  ui.q = "";
-  renderHome();
-  var s = document.getElementById("search");
-  if (s) { s.focus(); s.setSelectionRange(0, 0); }
-}
-function glSearchClear() {
-  glUi.q = "";
-  renderGuidelines();
-  var s = document.getElementById("gl-search");
-  if (s) { s.focus(); s.setSelectionRange(0, 0); }
-}
-function topSearchInput(v, view) {
-  if (view === "gl") {
-    glUi.q = v;
-    if (window.location.hash.indexOf("#/guideline/") === 0) window.location.hash = "#/guidelines";
-    else renderGuidelines();
+function sqCommit(key, ev) {
+  if (ev) { if (ev.stopPropagation) ev.stopPropagation(); if (ev.preventDefault) ev.preventDefault(); }
+  sqHold = false; sqOpen = false; sqHoverKey = "";
+  sqApply();
+  if (sqCorpus() === "gl") {
+    glUi.tab = key; glUi.catOpen = key === "cats";
+    var h = window.location.hash || "#/guidelines";
+    if (h.indexOf("#/guidelines") !== 0) window.location.hash = "#/guidelines"; else renderGuidelines();
   } else {
-    ui.q = v;
-    if (window.location.hash.indexOf("#/fiche/") === 0 || window.location.hash.indexOf("#/calculateur") === 0) window.location.hash = "#/";
-    else renderHome();
+    ui.tab = key; ui.catOpen = key === "cats";
+    var h2 = window.location.hash || "#/";
+    if (h2 !== "#/" && h2 !== "#") window.location.hash = "#/"; else renderHome();
   }
 }
-function topBarHtml(view) {
+function sqTouchTarget(ev) {
+  var t = ev.changedTouches && ev.changedTouches[0];
+  if (t && document.elementFromPoint) {
+    var el = document.elementFromPoint(t.clientX, t.clientY);
+    if (el) return el;
+  }
+  return ev.target;
+}
+function sqDocUp(ev) {
+  var t = (ev.type === "touchend" || ev.type === "touchcancel") ? sqTouchTarget(ev) : ev.target;
+  if (sqHold) {
+    var mi = t && t.closest ? t.closest(".sq-mi") : null;
+    sqHold = false; sqHoverKey = "";
+    if (mi && ev.type === "touchend") { sqApply(); sqCommit(mi.getAttribute("data-key"), null); return; }
+    var inside = t && t.closest && (t.closest(".sq-menu") || t.closest(".sq-burger"));
+    if (!inside || ev.type === "touchcancel") sqOpen = false;
+    sqApply();
+  } else if (sqOpen) {
+    var inside2 = t && t.closest && (t.closest(".sq-menu") || t.closest(".sq-burger") || t.closest(".sq-topline"));
+    if (!inside2) { sqOpen = false; sqApply(); }
+  }
+}
+document.addEventListener("mouseup", sqDocUp);
+document.addEventListener("touchend", sqDocUp);
+document.addEventListener("touchcancel", sqDocUp);
+function sqClear() {
+  if (sqCorpus() === "gl") glUi.q = ""; else ui.q = "";
+  var s0 = document.getElementById("search"); if (s0) s0.value = "";
+  var x0 = document.getElementById("sq-x"); if (x0) x0.classList.remove("show");
+  var box0 = document.getElementById("search-sugg"); if (box0) { box0.innerHTML = ""; box0.style.display = "none"; }
+  if (sqCorpus() === "gl") {
+    var h = window.location.hash || "#/guidelines";
+    if (h.indexOf("#/guidelines") !== 0) window.location.hash = "#/guidelines"; else renderGuidelines();
+  } else {
+    var h2 = window.location.hash || "#/";
+    if (h2 !== "#/" && h2 !== "#") window.location.hash = "#/"; else renderHome();
+  }
+  var s = document.getElementById("search"); if (s) { s.focus(); s.setSelectionRange(0, 0); }
+}
+function sqInput(v) {
+  var c = sqCorpus();
+  if (c === "gl") glUi.q = v; else ui.q = v;
+  var h = window.location.hash || "#/";
+  if (c === "gl") { if (h.indexOf("#/guidelines") !== 0) window.location.hash = "#/guidelines"; else renderGuidelines(); }
+  else { if (h !== "#/" && h !== "#") window.location.hash = "#/"; else renderHome(); }
+}
+function sqSyncBar() {
+  var gl = sqCorpus() === "gl";
+  var s = document.getElementById("search");
+  if (s) {
+    var v = gl ? glUi.q : ui.q;
+    if (s.value !== v) s.value = v;
+    s.placeholder = gl ? "Rechercher une guideline, un secteur, un sujet…" : "Rechercher un médicament, une indication, une dose…";
+  }
+  var x = document.getElementById("sq-x");
+  if (x) x.classList.toggle("show", !!(gl ? glUi.q : ui.q));
+  if (!sqHold && !sqOpen) sqApply();
+}
+var sqBootDone = false;
+function sqBoot() {
+  if (sqBootDone) return; sqBootDone = true;
+  var s = document.getElementById("search");
+  if (s) s.addEventListener("input", function () { sqInput(this.value); });
+  sqSyncBar();
+}
+function sqTabClear(view) {
+  if (view === "gl") { glUi.tab = ""; glUi.catOpen = false; renderGuidelines(); }
+  else { ui.tab = ""; ui.catOpen = false; renderHome(); }
+}
+function sqChipHtml(view) {
   var gl = view === "gl";
-  var inp = gl
-    ? '<input type="text" placeholder="🔎 Rechercher une guideline, un secteur, un sujet…" value="' + esc(glUi.q) + '" oninput="topSearchInput(this.value,\'gl\')"/>'
-    : '<input type="text" placeholder="🔎 Rechercher un médicament…" value="' + esc(ui.q) + '" oninput="topSearchInput(this.value,\'med\')"/>';
-  var qx = (gl ? glUi.q : ui.q) ? " show" : "";
-  return '<div class="searchwrap sq-sticky"><div class="searchbar">' + inp +
-    '<button type="button" class="sq-x' + qx + '" onclick="topSearchInput(\'\',\'' + view + '\')" title="Réinitialiser la recherche" aria-label="Effacer la recherche">✕</button>' +
-    '<button type="button" class="sq-burger" onmousedown="sqHoldStart(\'' + view + '\',event)" ontouchstart="sqHoldStart(\'' + view + '\',event)" onmouseup="sqHoldEnd()" ontouchend="sqHoldEnd()" ontouchcancel="sqHoldEnd()" title="Favoris, secteurs, récents">' + SQ_BURGER + '</button>' +
-    sqMenuHtml(gl ? "gl-sq-menu" : "sq-menu", view) + '</div></div>';
+  var t = gl ? glUi.tab : ui.tab;
+  if (!t || !SQ_MENUS[t]) return "";
+  var m = SQ_MENUS[t];
+  return '<div class="sq-chipbar"><span class="sq-chip"><span class="sq-ico">' + m.icon + '</span>' + m.label +
+    '<button type="button" onclick="sqTabClear(\'' + view + '\')" title="Fermer cette section" aria-label="Fermer">' + SQ_X + '</button></span></div>';
 }
 function renderFiche(slug, from) {
   var f = fiches.find(function (x) { return x.slug === slug; });
@@ -2231,7 +2256,7 @@ function renderFiche(slug, from) {
   var gFrom = from ? guides.filter(function (x) { return x.slug === from; })[0] : null;
   var html = gFrom
     ? '<a class="back" href="#/guideline/' + encodeURIComponent(gFrom.slug) + '">← ' + esc(gFrom.title) + "</a>"
-    : topBarHtml("med");
+    : "";
   html += '<div class="card">';
   html += '<div class="fiche-head"><h1>' + esc(f.title) + "</h1></div>";
   if (tags) html += "<div>" + tags + "</div>";
@@ -3052,7 +3077,7 @@ function renderAPropos() {
   html += "</div>";
   html += '<div style="height:14px"></div>';
   html += '<div style="display:grid;gap:8px;font-size:14px">';
-  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Version</span><b>0.5.29 Pro</b></div>';
+  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Version</span><b>0.5.33 Pro</b></div>';
   html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Créateur</span><b>Christophe Chantrain MD, PhD</b></div>';
   html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Institution</span><b>Groupe santé CHC de Liège et Centre CLEA</b></div>';
   html += '<div style="display:flex;justify-content:space-between;padding:8px 2px"><span style="color:var(--muted)">Copyright</span><b>2026 — cchtrn</b></div>';
@@ -4747,6 +4772,7 @@ window.addEventListener("hashchange", render);
 applyTheme(curTheme);
 applyFont();
 render();
+sqBoot();
 updateCount();
 updateSyncPill();
 var lastSyncAge = cfg.lastSync ? (Date.now() - new Date(cfg.lastSync).getTime()) : Infinity;

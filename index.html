@@ -372,6 +372,18 @@
 /* --- Calculateur live (v0.5.10) --- */
 #calc-adv { margin-top: 12px; border: 1px dashed var(--border); border-radius: 11px; padding: 10px; }
 #calc-adv summary { cursor: pointer; font-weight: 700; color: var(--accent); font-size: 13px; }
+/* --- v0.4.51 : barre de recherche améliorée (variante A) --- */
+.searchbar { position: relative; }
+.searchbar input[type=text] { padding-right: 64px; }
+.sq-x { position: absolute; right: 40px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--soft); color: var(--deep); font-size: 13px; line-height: 1; cursor: pointer; display: none; align-items: center; justify-content: center; padding: 0; }
+.sq-x.show { display: flex; }
+.sq-burger { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border: 0; background: transparent; color: var(--deep); border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+.sq-burger.held { background: var(--soft); }
+.sq-menu { position: absolute; top: calc(100% + 6px); right: 0; min-width: 190px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px rgba(15,23,42,.15); padding: 5px; display: none; z-index: 70; }
+.sq-menu.open { display: block; }
+.sq-mi { padding: 10px 11px; border-radius: 9px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.sq-mi:hover, .sq-mi:active { background: var(--soft); }
+.searchwrap.sq-sticky { position: sticky; top: 0; z-index: 46; background: var(--bg); padding: 6px 0 10px; }
 </style>
 </head>
 <body>
@@ -392,7 +404,7 @@
 
 <main id="view"></main>
 <footer>ZenoBE Pro - Outil d'aide à la décision et à la prescription - Ces actes restent la responsabilité du prescripteur - Les doses calculées sont automatiques et doivent être contrôlées.</footer>
-<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.24 Pro — 2026 — copyright cchtrn</div>
+<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.29 Pro — 2026 — copyright cchtrn</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -401,7 +413,7 @@
 /* ================================================================
    État et persistance
 ================================================================ */
-var LS = { diag: "fmp.diag.v1", fiches: "fmp.fiches.v2", cfg: "fmp.github.v2", fav: "fmp.fav.v2", rec: "fmp.recents.v2", theme: "fmp.theme.v1", docs: "fmp.docs.v1", dark: "fmp.dark.v1", font: "fmp.font.v1", liaison: "fmp.liaison.v1", glass: "fmp.glass.v1", exportAt: "fmp.export.v1",
+var LS = { diag: "fmp.diag.v1", fiches: "fmp.fiches.v2", cfg: "fmp.github.v2", fav: "fmp.fav.v2", rec: "fmp.recents.v2", theme: "fmp.theme.v1", docs: "fmp.docs.v1", bin: "fmp.bin.v1", dark: "fmp.dark.v1", font: "fmp.font.v1", liaison: "fmp.liaison.v1", glass: "fmp.glass.v1", exportAt: "fmp.export.v1",
   gl: "fmp.guides.v1", glfav: "fmp.glfav.v1", glrec: "fmp.glrec.v1", glfolder: "fmp.glfolder.v1", shas: "fmp.shas.v1" };
 
 function loadLs(key, fallback) {
@@ -425,7 +437,7 @@ function hydrateFiche(f) {
   return f;
 }
 var fiches = (loadLs(LS.fiches, [])).map(function (x) { try { return hydrateFiche(x); } catch (e) { try { x.html = ""; x.text = ""; } catch (e2) {} return x; } });
-var cfg = loadLs(LS.cfg, { user: "cchtrn-del", repo: "Compendium", branch: "main", folder: "", token: "", writeToken: "", autoSync: false, syncAlertDays: 7, lastSync: null });
+var cfg = loadLs(LS.cfg, { user: "cchtrn-del", repo: "Compendium", branch: "main", folder: "", token: "", writeToken: "", autoSync: false, syncAlertDays: 7, lastSync: null, source: "github", localFolder: "", lastLocalSync: null, lastSource: null });
 var favs = loadLs(LS.fav, []);
 var recents = loadLs(LS.rec, []);
 var darkMode = loadLs(LS.dark, false);
@@ -970,6 +982,89 @@ function parseDoseInfo(doseStr) {
 /* ================================================================
    Import d'une fiche (fusion par slug)
 ================================================================ */
+/* --- v0.4.50 : pieces jointes stockees dans IndexedDB (quota en centaines de Mo / Go au lieu de ~5 Mo localStorage) --- */
+var _binDb = null;
+function binDb() {
+  if (_binDb) return _binDb;
+  _binDb = new Promise(function (res, rej) {
+    var rq = indexedDB.open("zenobe-bin", 1);
+    rq.onupgradeneeded = function () { try { rq.result.createObjectStore("files"); } catch (e) {} };
+    rq.onsuccess = function () { res(rq.result); };
+    rq.onerror = function () { rej(rq.error || new Error("IndexedDB indisponible")); };
+  });
+  return _binDb;
+}
+function binPut(path, blob) {
+  return binDb().then(function (db) {
+    return new Promise(function (res) {
+      var tx = db.transaction("files", "readwrite");
+      tx.objectStore("files").put({ blob: blob, ts: Date.now() }, path);
+      tx.oncomplete = function () { res(true); };
+      tx.onerror = function () { res(false); };
+      tx.onabort = function () { res(false); };
+    });
+  }).catch(function () { return false; });
+}
+function binGet(path) {
+  return binDb().then(function (db) {
+    return new Promise(function (res) {
+      var tx = db.transaction("files", "readonly");
+      var rq = tx.objectStore("files").get(path);
+      rq.onsuccess = function () { res(rq.result || null); };
+      rq.onerror = function () { res(null); };
+    });
+  }).catch(function () { return null; });
+}
+function binKeys() {
+  return binDb().then(function (db) {
+    return new Promise(function (res) {
+      var tx = db.transaction("files", "readonly");
+      var rq = tx.objectStore("files").getAllKeys();
+      rq.onsuccess = function () { res(rq.result || []); };
+      rq.onerror = function () { res([]); };
+    });
+  }).catch(function () { return []; });
+}
+var BIN_EXT = /\.(pdf|png|jpe?g|gif|xlsx|xls|docx)$/i;
+function isMdFile(f) { return /\.(md|markdown|txt)$/i.test(f.name); }
+function binRel(f) {
+  var p = f.webkitRelativePath || f.name;
+  var i = p.indexOf("/");
+  return i >= 0 ? p.slice(i + 1) : p;
+}
+async function cacheBin(f, logFn) {
+  if (f.size > 52428800) { if (logFn) logFn("\u26a0\ufe0f \u00ab " + f.name + " \u00bb trop volumineux (> 50 Mo) \u2014 non mis en cache."); return; }
+  var ok = await binPut(binRel(f), f);
+  if (!ok && logFn) logFn("\u26a0\ufe0f \u00ab " + f.name + " \u00bb non mis en cache (stockage indisponible).");
+}
+async function binLookup(path) {
+  var p = String(path).replace(/^\/+/, "");
+  var lp = p.toLowerCase();
+  var v = await binGet(p);
+  if (v) return { blob: v.blob, mime: v.blob.type, name: p };
+  var keys = await binKeys();
+  var hit = keys.filter(function (k) { return k.toLowerCase() === lp; })[0] ||
+            keys.filter(function (k) { return ("/" + k.toLowerCase()).endsWith("/" + lp); })[0];
+  if (hit) { var v2 = await binGet(hit); if (v2) return { blob: v2.blob, mime: v2.blob.type, name: hit }; }
+  return null;
+}
+/* Migration de l'ancien cache localStorage (v0.4.49, fm.bin.v1) vers IndexedDB */
+(function binMigrate() {
+  try {
+    var old = loadLs(LS.bin, null);
+    if (old && old.files && Object.keys(old.files).length) {
+      Object.keys(old.files).forEach(function (k) {
+        var o = old.files[k];
+        var bin = atob(o.data);
+        var arr = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        binPut(k, new Blob([arr], { type: o.mime }));
+      });
+      saveLs(LS.bin, { files: {} });
+    }
+  } catch (e) {}
+})();
+
 function importMd(filename, md, logFn) {
   var parts = splitFiche(md);
   var fm = parts.fm, body = parts.body;
@@ -1279,6 +1374,11 @@ function showGhDocViewer(blob, name, mime) {
   }
 }
 async function openGhDoc(path, label) {
+  var bin = await binLookup(path);
+  if (bin) {
+    try { showGhDocViewer(bin.blob, label || bin.name.split("/").pop(), bin.blob.type); return; }
+    catch (e) {}
+  }
   var user = (cfg.user || "").trim(), repo = (cfg.repo || "").trim();
   var branch = (cfg.branch || "main").trim(), folder = (cfg.folder || "").trim();
   if (!user || !repo || !cfg.token) { toast("⚠️ Renseignez la carte 🔄 Synchronisation (jeton requis)."); return; }
@@ -1481,7 +1581,10 @@ function renderHome() {
       '<a class="btn btn-primary" href="#/reglages/import">📥 Importer mes fiches</a></div></div>';
     view.innerHTML = html; return;
   }
-  html += '<div class="searchwrap"><div class="searchbar"><input type="text" id="search" placeholder="🔎 Rechercher un médicament, une indication, une dose…" value="' + esc(ui.q) + '"/></div><div id="search-sugg" class="sugg" style="display:none"></div></div>';
+  html += '<div class="searchwrap"><div class="searchbar"><input type="text" id="search" placeholder="🔎 Rechercher un médicament, une indication, une dose…" value="' + esc(ui.q) + '"/>' +
+    '<button type="button" class="sq-x' + (ui.q ? ' show' : '') + '" onclick="searchClear()" title="Réinitialiser la recherche" aria-label="Effacer la recherche">✕</button>' +
+    '<button type="button" class="sq-burger" onmousedown="sqHoldStart(\'med\',event)" ontouchstart="sqHoldStart(\'med\',event)" onmouseup="sqHoldEnd()" ontouchend="sqHoldEnd()" ontouchcancel="sqHoldEnd()" title="Favoris, secteurs, récents">' + SQ_BURGER + '</button>' +
+    sqMenuHtml("sq-menu", "med") + '</div><div id="search-sugg" class="sugg" style="display:none"></div></div>';
   html += '<div class="tabbar">' +
     '<button class="' + (ui.tab === "fav" ? "on" : "") + '" onclick="setTab(\'fav\')">' + zenTile(ZENOBE_PICTOS.favoris, true) + 'Favoris</button>' +
     '<button class="' + (ui.tab === "cats" ? "on" : "") + '" onclick="setTab(\'cats\')">' + zenTile(ZENOBE_PICTOS.secteurs, true) + 'Secteurs</button>' +
@@ -1614,6 +1717,7 @@ function renderHome() {
     s.addEventListener("input", function () { ui.q = s.value; renderHome(); var s2 = document.getElementById("search"); if (s2) { s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length); } });
   }
   updateSearchSugg();
+  sqApply();
   anLayout();
 }
 
@@ -1870,7 +1974,10 @@ function renderGuidelines() {
       "Utilisez <a href='#/reglages/import'>Réglages → Importer / Synchroniser</a> pour télécharger le dossier « _4.fichesguidelines » du dépôt Compendium.</div></div>";
     view.innerHTML = html; return;
   }
-  html += '<div class="searchwrap"><div class="searchbar"><input type="text" id="gl-search" placeholder="🔎 Rechercher une guideline, un secteur, un sujet…" value="' + esc(glUi.q) + '"/></div><div id="gl-search-sugg" class="sugg" style="display:none"></div></div>';
+  html += '<div class="searchwrap"><div class="searchbar"><input type="text" id="gl-search" placeholder="🔎 Rechercher une guideline, un secteur, un sujet…" value="' + esc(glUi.q) + '"/>' +
+    '<button type="button" class="sq-x' + (glUi.q ? ' show' : '') + '" onclick="glSearchClear()" title="Réinitialiser la recherche" aria-label="Effacer la recherche">✕</button>' +
+    '<button type="button" class="sq-burger" onmousedown="sqHoldStart(\'gl\',event)" ontouchstart="sqHoldStart(\'gl\',event)" onmouseup="sqHoldEnd()" ontouchend="sqHoldEnd()" ontouchcancel="sqHoldEnd()" title="Favoris, secteurs, récents">' + SQ_BURGER + '</button>' +
+    sqMenuHtml("gl-sq-menu", "gl") + '</div><div id="gl-search-sugg" class="sugg" style="display:none"></div></div>';
   html += '<div class="tabbar">' +
     '<button class="' + (glUi.tab === "fav" ? "on" : "") + '" onclick="setGlTab(\'fav\')">' + zenTile(ZENOBE_PICTOS.favoris, true) + 'Favoris</button>' +
     '<button class="' + (glUi.tab === "cats" ? "on" : "") + '" onclick="setGlTab(\'cats\')">' + zenTile(ZENOBE_PICTOS.secteurs, true) + 'Secteurs</button>' +
@@ -1926,6 +2033,7 @@ function renderGuidelines() {
     s.addEventListener("input", function () { glUi.q = s.value; renderGuidelines(); var s2 = document.getElementById("gl-search"); if (s2) { s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length); } });
   }
   updateGlSugg();
+  sqApply();
   anLayout();
 }
 function renderGuideView(slug) {
@@ -1942,7 +2050,7 @@ function renderGuideView(slug) {
   if (g.updated) meta.push("MAJ : " + esc(g.updated));
   var isAVg = (g.tags || []).some(function (t) { return normKey(t) === "a_valider"; }); /* v0.5.14 */
   var tags = g.tags.map(function (t) { return normKey(t) === "a_valider" ? '<span class="tagchip" style="background:#b45309;color:#fff">À valider</span>' : '<span class="tagchip">' + esc(t) + "</span>"; }).join(" ");
-  var html = '<a class="back" href="#/guidelines">← Guidelines</a>';
+  var html = topBarHtml("gl");
   html += '<div class="card">';
   html += '<div class="fiche-head"><h1>' + esc(g.title) + "</h1></div>";
   if (isAVg) html += '<div style="background:#fff7ed;border:1px solid #b45309;color:#7c2d12;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13px">Fiche en attente de validation par le Dr Chantrain — invisible dans ZenoBE normale.</div>';
@@ -2018,6 +2126,97 @@ var ACT_SVG = {
   edit: '<svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>'
 };
 
+/* ================================================================
+   v0.4.51 — Barre de recherche améliorée (variante A)
+   ✕ réinitialise la recherche ; ☰ (3 lignes) : pression maintenue =
+   menu Favoris / Secteurs / Récents, la section correspondante
+   s'affiche en tête de liste tant que la pression est maintenue ;
+   relâchement : retour à l'affichage précédent.
+================================================================ */
+var SQ_BURGER = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+var CALC_HEAD_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" style="flex:0 0 auto"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 4v2h10V6H7zm0 5h3v3H7v-3zm5 0h3v3h-3v-3zm5 0h2v3h-2v-3zM7 16h3v3H7v-3zm5 0h3v3h-3v-3zm5 0h2v3h-2v-3z"/></svg>';
+var sqHold = { on: false, view: "", key: "", prevTab: "" };
+function sqMenuHtml(id, view) {
+  function it(key, label) {
+    return '<div class="sq-mi" data-key="' + key + '" onmouseenter="sqHover(\'' + view + '\',\'' + key + '\')" onmousemove="sqHover(\'' + view + '\',\'' + key + '\')" ontouchmove="sqTouchMove(event,\'' + view + '\')">' + label + '</div>';
+  }
+  return '<div class="sq-menu" id="' + id + '">' + it("fav", "⭐ Favoris") + it("cats", "🏷️ Secteurs") + it("recent", "🕘 Récents") + '</div>';
+}
+function sqApply() {
+  ["med", "gl"].forEach(function (v) {
+    var menu = document.getElementById(v === "gl" ? "gl-sq-menu" : "sq-menu");
+    var burger = document.getElementById(v === "gl" ? "gl-sq-burger" : "sq-burger");
+    var active = sqHold.on && sqHold.view === v;
+    if (menu) menu.classList.toggle("open", active);
+    if (burger) burger.classList.toggle("held", active);
+  });
+}
+function sqHoldStart(view, ev) {
+  if (ev && ev.preventDefault) ev.preventDefault();
+  if (sqHold.on) return;
+  sqHold.on = true; sqHold.view = view; sqHold.key = "";
+  sqHold.prevTab = view === "gl" ? glUi.tab : ui.tab;
+  sqApply();
+}
+function sqHoldEnd() {
+  if (!sqHold.on) return;
+  var view = sqHold.view;
+  sqHold.on = false; sqHold.key = ""; sqHold.view = "";
+  if (view === "gl") { glUi.tab = sqHold.prevTab; renderGuidelines(); }
+  else { ui.tab = sqHold.prevTab; renderHome(); }
+}
+function sqHover(view, key) {
+  if (!sqHold.on || sqHold.view !== view || sqHold.key === key) return;
+  sqHold.key = key;
+  if (view === "gl") { glUi.tab = key; glUi.catOpen = key === "cats"; renderGuidelines(); }
+  else { ui.tab = key; ui.catOpen = key === "cats"; renderHome(); }
+}
+function sqTouchMove(ev, view) {
+  if (!sqHold.on) return;
+  if (ev.preventDefault) ev.preventDefault();
+  var t = ev.touches && ev.touches[0];
+  if (!t || !document.elementFromPoint) return;
+  var el = document.elementFromPoint(t.clientX, t.clientY);
+  var mi = el && el.closest ? el.closest(".sq-mi") : null;
+  if (mi) sqHover(view, mi.getAttribute("data-key"));
+}
+document.addEventListener("mouseup", sqHoldEnd);
+document.addEventListener("touchend", sqHoldEnd);
+document.addEventListener("touchcancel", sqHoldEnd);
+function searchClear() {
+  ui.q = "";
+  renderHome();
+  var s = document.getElementById("search");
+  if (s) { s.focus(); s.setSelectionRange(0, 0); }
+}
+function glSearchClear() {
+  glUi.q = "";
+  renderGuidelines();
+  var s = document.getElementById("gl-search");
+  if (s) { s.focus(); s.setSelectionRange(0, 0); }
+}
+function topSearchInput(v, view) {
+  if (view === "gl") {
+    glUi.q = v;
+    if (window.location.hash.indexOf("#/guideline/") === 0) window.location.hash = "#/guidelines";
+    else renderGuidelines();
+  } else {
+    ui.q = v;
+    if (window.location.hash.indexOf("#/fiche/") === 0 || window.location.hash.indexOf("#/calculateur") === 0) window.location.hash = "#/";
+    else renderHome();
+  }
+}
+function topBarHtml(view) {
+  var gl = view === "gl";
+  var inp = gl
+    ? '<input type="text" placeholder="🔎 Rechercher une guideline, un secteur, un sujet…" value="' + esc(glUi.q) + '" oninput="topSearchInput(this.value,\'gl\')"/>'
+    : '<input type="text" placeholder="🔎 Rechercher un médicament…" value="' + esc(ui.q) + '" oninput="topSearchInput(this.value,\'med\')"/>';
+  var qx = (gl ? glUi.q : ui.q) ? " show" : "";
+  return '<div class="searchwrap sq-sticky"><div class="searchbar">' + inp +
+    '<button type="button" class="sq-x' + qx + '" onclick="topSearchInput(\'\',\'' + view + '\')" title="Réinitialiser la recherche" aria-label="Effacer la recherche">✕</button>' +
+    '<button type="button" class="sq-burger" onmousedown="sqHoldStart(\'' + view + '\',event)" ontouchstart="sqHoldStart(\'' + view + '\',event)" onmouseup="sqHoldEnd()" ontouchend="sqHoldEnd()" ontouchcancel="sqHoldEnd()" title="Favoris, secteurs, récents">' + SQ_BURGER + '</button>' +
+    sqMenuHtml(gl ? "gl-sq-menu" : "sq-menu", view) + '</div></div>';
+}
 function renderFiche(slug, from) {
   var f = fiches.find(function (x) { return x.slug === slug; });
   if (!f) { view.innerHTML = '<div class="empty">Fiche introuvable. <a href="#/">Retour</a></div>'; return; }
@@ -2032,7 +2231,7 @@ function renderFiche(slug, from) {
   var gFrom = from ? guides.filter(function (x) { return x.slug === from; })[0] : null;
   var html = gFrom
     ? '<a class="back" href="#/guideline/' + encodeURIComponent(gFrom.slug) + '">← ' + esc(gFrom.title) + "</a>"
-    : '<a class="back" href="#/">← Toutes les fiches</a>';
+    : topBarHtml("med");
   html += '<div class="card">';
   html += '<div class="fiche-head"><h1>' + esc(f.title) + "</h1></div>";
   if (tags) html += "<div>" + tags + "</div>";
@@ -2086,11 +2285,6 @@ document.addEventListener("click", function (e) {
 });
 
   /* ---------- Export d'une fiche ---------- */
-function calcBackHtml(preselect, calcFiches) {
-  var f = calcFiches.filter(function (x) { return x.slug === preselect; })[0];
-  if (f) return '<a class="back" href="#/fiche/' + f.slug + '">← Fiche : ' + esc(f.title) + '</a>';
-  return '<a class="back" href="#/">← Toutes les fiches</a>';
-}
 
 function genericName(title) {
   var n = (title || "").replace(/\([^)]*\)/g, " ").replace(/\[[^\]]*\]/g, " ").replace(/[,;].*$/, "").replace(/\s+/g, " ").trim();
@@ -2499,8 +2693,9 @@ function renderCalculateur() {
       if (rf) { preselect = rf.slug; break; }
     }
   }
-  var html = '<div id="calc-back">' + calcBackHtml(preselect, calcFiches) + '</div>';
-  html += '<div class="card"><div class="section-title">🧮 Calculateur de doses</div>';
+  var cf = calcFiches.filter(function (x) { return x.slug === preselect; })[0];
+  var html = cf ? '<div class="card" style="margin-bottom:10px"><div onclick="window.location.hash=\'#/fiche/\' + encodeURIComponent(\'' + cf.slug + '\')" style="cursor:pointer" title="Retour à la fiche"><h1>' + esc(cf.title) + '</h1></div></div>' : "";
+  html += '<div class="card"><h2 class="picto-head">' + CALC_HEAD_SVG + ' Calculateur de dose</h2>';
   if (!calcFiches.length) {
     html += '<div class="empty">Aucune fiche ne contient de tableau de posologie exploitable.<br/>' +
       'Importez d\'abord des fiches, ou utilisez le <a href="#/calculateur?manual=1">mode manuel</a>.</div>';
@@ -2857,7 +3052,7 @@ function renderAPropos() {
   html += "</div>";
   html += '<div style="height:14px"></div>';
   html += '<div style="display:grid;gap:8px;font-size:14px">';
-  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Version</span><b>0.5.24 Pro</b></div>';
+  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Version</span><b>0.5.29 Pro</b></div>';
   html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Créateur</span><b>Christophe Chantrain MD, PhD</b></div>';
   html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 2px"><span style="color:var(--muted)">Institution</span><b>Groupe santé CHC de Liège et Centre CLEA</b></div>';
   html += '<div style="display:flex;justify-content:space-between;padding:8px 2px"><span style="color:var(--muted)">Copyright</span><b>2026 — cchtrn</b></div>';
@@ -3046,6 +3241,13 @@ function renderImport() {
   html += "</div>";
   html += '<p class="field-note">Dernière synchronisation : ' + esc(lastSync) + "</p>";
 
+  /* Source de synchronisation (v0.4.48) */
+  html += "<div style='height:16px'></div><h3>Source de synchronisation</h3>";
+  html += '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">';
+  html += '<label style="display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer"><input type="radio" name="sync-src" value="github" ' + (syncSource() === "github" ? "checked" : "") + ' onchange="setSyncSource(\'github\')" style="width:auto"/> 🐙 GitHub (dépôt)</label>';
+  html += '<label style="display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer"><input type="radio" name="sync-src" value="local" ' + (syncSource() === "local" ? "checked" : "") + ' onchange="setSyncSource(\'local\')" style="width:auto"/> 📁 Dossier local (Obsidian)</label>';
+  html += '</div>';
+  html += '<p class="field-note">' + syncSourceNote() + '</p>';
   /* Ajouter des fiches */
   html += "<div style='height:16px'></div><h3>Ajouter des fiches</h3>";
   html += '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">';
@@ -3061,6 +3263,10 @@ function renderImport() {
   html += '<div class="dropzone" id="dropzone">Cliquez ou glissez-déposez ici vos fichiers .md<br/>' +
     '<span style="font-size:12px">(sélection multiple possible)</span></div>';
   html += '<input type="file" id="file-input" accept=".md,.markdown,.txt" multiple style="display:none"/>';
+html += '<input type="file" id="dir-input" webkitdirectory multiple style="display:none"/>';
+html += '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">' +
+  '<button class="btn" onclick="document.getElementById(\'dir-input\').click()">📁 Importer un dossier complet</button>' +
+  '<span style="font-size:12px;color:var(--muted)">Obsidian : choisissez le dossier entier — sous-dossiers inclus, seuls les fichiers .md sont lus</span></div>';
   html += "<p class='field-note'>Règle de fusion : une fiche portant le même nom remplace l'existante (mise à jour) — jamais de doublon.</p>";
   html += "<div style='height:10px'></div>";
   html += "<label>Depuis le presse-papiers</label>";
@@ -3102,15 +3308,16 @@ function renderImport() {
 
   view.innerHTML = html;
 
-  var dz = document.getElementById("dropzone"), fi = document.getElementById("file-input");
-  dz.addEventListener("click", function () { fi.click(); });
+  var dz = document.getElementById("dropzone"), fi = document.getElementById("file-input"), di = document.getElementById("dir-input");
+  dz.addEventListener("click", function (e) { if (e.target.tagName === "BUTTON") return; fi.click(); });
   dz.addEventListener("dragover", function (e) { e.preventDefault(); dz.classList.add("drag"); });
   dz.addEventListener("dragleave", function () { dz.classList.remove("drag"); });
   dz.addEventListener("drop", function (e) {
     e.preventDefault(); dz.classList.remove("drag");
-    handleFiles(e.dataTransfer.files);
+    dropFiles(e.dataTransfer, handleFiles);
   });
   fi.addEventListener("change", function () { handleFiles(fi.files); });
+  di.addEventListener("change", function () { handleFiles(di.files); });
   ["gh-user", "gh-repo", "gh-branch", "gh-folder", "gh-token", "gh-wtoken"].forEach(function (id) {
     document.getElementById(id).addEventListener("change", readGhForm);
   });
@@ -3181,8 +3388,52 @@ function importAny(filename, md, dest) {
   else { res = importMd(filename, md); persistFiches(); where = "med"; }
   return { dest: where, replaced: res.replaced };
 }
+
+/* --- Import Obsidian : parcours d'un dossier depose (DataTransferItem entries) --- */
+function entryFiles(entry) {
+  return new Promise(function (res) {
+    if (!entry) return res([]);
+    if (entry.isFile) {
+      entry.file(function (f) { res(/\.(md|markdown|txt)$/i.test(f.name) ? [f] : []); }, function () { res([]); });
+      return;
+    }
+    if (entry.isDirectory) {
+      var rd = entry.createReader();
+      var all = [];
+      var step = function () {
+        rd.readEntries(function (ents) {
+          if (!ents.length) {
+            Promise.all(all.map(entryFiles)).then(function (arrs) { res([].concat.apply([], arrs)); }, function () { res([]); });
+            return;
+          }
+          ents.forEach(function (en) { all.push(en); });
+          step();
+        }, function () { res([]); });
+      };
+      step();
+      return;
+    }
+    res([]);
+  });
+}
+function dropFiles(dt, done) {
+  var items = dt.items || [];
+  var entries = [];
+  for (var i = 0; i < items.length; i++) { if (items[i].webkitGetAsEntry) { var en = items[i].webkitGetAsEntry(); if (en) entries.push(en); } }
+  if (!entries.length) { done(dt.files); return; }
+  Promise.all(entries.map(entryFiles)).then(function (arrs) {
+    var flat = [].concat.apply([], arrs);
+    if (!flat.length) { toast("Aucun fichier .md trouvé dans ce dossier"); return; }
+    done(flat);
+  }, function () { done(dt.files); });
+}
+
 function handleFiles(fileList) {
-  var files = Array.prototype.slice.call(fileList).filter(function (f) { return /\.(md|markdown|txt)$/i.test(f.name); });
+  var files = [];
+  Array.prototype.slice.call(fileList).forEach(function (f) {
+    if (isMdFile(f)) files.push(f);
+    else if (BIN_EXT.test(f.name)) cacheBin(f);
+  });
   if (!files.length) { toast("Aucun fichier .md trouvé"); return; }
   var sel = document.getElementById("import-dest");
   var dest = sel ? sel.value : "auto";
@@ -4369,22 +4620,102 @@ function updateSyncPill() {
   if (b.classList.contains("syncing")) return;
   b.classList.remove("sync-alert");
   var d = parseInt(cfg.syncAlertDays, 10) || 0;
-  var age = cfg.lastSync ? (Date.now() - new Date(cfg.lastSync).getTime()) : Infinity;
-  if (d > 0 && (cfg.user || "").trim() && (cfg.repo || "").trim() && age > d * 86400000) {
+  var lastIso = syncSource() === "local" ? cfg.lastLocalSync : cfg.lastSync;
+  var age = lastIso ? (Date.now() - new Date(lastIso).getTime()) : Infinity;
+  if (d > 0 && age > d * 86400000 && (syncSource() === "local" || ((cfg.user || "").trim() && (cfg.repo || "").trim()))) {
     b.classList.add("sync-alert");
     b.setAttribute("title", "Dernière synchronisation ancienne ou absente — touchez pour synchroniser");
   } else {
-    b.setAttribute("title", "Synchroniser (GitHub)");
+    b.setAttribute("title", syncSource() === "local" ? "Synchroniser (dossier local)" : "Synchroniser (GitHub)");
   }
+}
+/* --- v0.4.48 : source de synchronisation GitHub ou dossier local (Obsidian) --- */
+function syncSource() { return cfg.source === "local" ? "local" : "github"; }
+function localStamp() { return new Date().toISOString().slice(0, 16).replace("T", " à "); }
+function localRootOf(fileList) {
+  for (var i = 0; i < fileList.length; i++) {
+    var p = fileList[i].webkitRelativePath || "";
+    if (p.indexOf("/") >= 0) return p.split("/")[0];
+  }
+  return "";
+}
+function syncSourceNote() {
+  if (syncSource() === "local") {
+    return "Le bouton \ud83d\udd04 lira le dossier m\u00e9moris\u00e9 : " + (cfg.localFolder ? "\u00ab " + cfg.localFolder + " \u00bb" : "(pas encore m\u00e9moris\u00e9 \u2014 retenu au premier import)") + (cfg.lastLocalSync ? " \u2014 derni\u00e8re lecture : " + cfg.lastLocalSync : "") + ". Vous confirmez le dossier \u00e0 chaque synchronisation (exigence de s\u00e9curit\u00e9 du navigateur) ; rien n'est envoy\u00e9 sur internet.";
+  }
+  return "Le bouton \ud83d\udd04 lit le d\u00e9p\u00f4t GitHub " + esc((cfg.user || "") + "/" + (cfg.repo || "")) + " \u2014 derni\u00e8re synchro : " + esc(cfg.lastSync || "jamais") + ".";
+}
+function setSyncSource(src) {
+  if (src !== "local") src = "github";
+  if (src === syncSource()) return;
+  var other = src === "local" ? "le dossier local" : "GitHub";
+  if (!confirm("Passer la synchronisation sur " + other + " ? Attention : \u00e0 la prochaine synchro, les fiches portant le m\u00eame nom seront remplac\u00e9es par celles de la nouvelle source. Changer quand m\u00eame ?")) { renderImport(); return; }
+  cfg.source = src; persistCfg(); updateSyncPill();
+  toast(src === "local" ? "Source de synchronisation : dossier local (Obsidian)" : "Source de synchronisation : GitHub");
+  renderImport();
+}
+function localSyncPick() {
+  var inp = document.createElement("input");
+  inp.type = "file";
+  inp.setAttribute("webkitdirectory", "");
+  inp.setAttribute("multiple", "");
+  inp.style.display = "none";
+  inp.addEventListener("change", function () { localSyncRun(inp.files); });
+  document.body.appendChild(inp);
+  inp.click();
+  setTimeout(function () { if (inp.parentNode) inp.parentNode.removeChild(inp); }, 60000);
+}
+function localSyncRun(fileList) {
+  var files = [];
+  Array.prototype.slice.call(fileList).forEach(function (f) {
+    if (isMdFile(f)) files.push(f);
+    else if (BIN_EXT.test(f.name)) cacheBin(f);
+  });
+  if (!files.length) { toast("Aucun fichier .md trouv\u00e9 dans ce dossier"); return; }
+  var root = localRootOf(fileList);
+  if (cfg.localFolder && root && root !== cfg.localFolder) {
+    if (!confirm("Ce dossier (\u00ab " + root + " \u00bb) est diff\u00e9rent de celui m\u00e9moris\u00e9 (\u00ab " + cfg.localFolder + " \u00bb). Utiliser et m\u00e9moriser \u00ab " + root + " \u00bb ?")) return;
+  }
+  var b = document.getElementById("sync-pill");
+  if (b) b.classList.add("syncing");
+  var done = 0, added = 0, byDest = {};
+  files.forEach(function (f) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var res = importAny(f.name, String(reader.result), "auto");
+      done++;
+      if (!res.replaced) added++;
+      byDest[res.dest] = (byDest[res.dest] || 0) + 1;
+      if (done === files.length) {
+        if (root) cfg.localFolder = root;
+        cfg.lastLocalSync = localStamp();
+        cfg.lastSource = "local";
+        persistCfg();
+        if (b) b.classList.remove("syncing");
+        var parts = Object.keys(byDest).map(function (k) { return byDest[k] + " " + DEST_LABEL[k]; });
+        toast("\ud83d\udcc1 " + files.length + " fiche(s) lue(s) \u2014 " + added + " ajout, " + (files.length - added) + " mise(s) \u00e0 jour (" + parts.join(", ") + ")");
+        updateSyncPill();
+        if (String(window.location.hash).indexOf("#/reglages/import") === 0) renderImport(); else render();
+      }
+    };
+    reader.readAsText(f);
+  });
 }
 function syncFromTop() {
   var b = document.getElementById("sync-pill");
-  if (!(cfg.user || "").trim() || !(cfg.repo || "").trim()) { window.location.hash = "#/reglages/import"; return; }
   if (b && b.classList.contains("syncing")) return;
+  if (syncSource() === "local") {
+    if (cfg.lastSource && cfg.lastSource === "github" &&
+        !confirm("La derni\u00e8re synchronisation venait de GitHub. Les fiches portant le m\u00eame nom que celles du dossier local seront remplac\u00e9es (mise \u00e0 jour). Continuer ?")) return;
+    localSyncPick();
+    return;
+  }
+  if (!(cfg.user || "").trim() || !(cfg.repo || "").trim()) { window.location.hash = "#/reglages/import"; return; }
   if (b) { b.classList.remove("sync-alert"); b.classList.add("syncing"); }
   var last = "";
   syncGitHub(function (m) { last = m; toast(m); }, true).then(function () {
     if (b) b.classList.remove("syncing");
+    cfg.lastSource = "github"; persistCfg();
     if (last) toast(last);
     updateSyncPill();
   }).catch(function (e) {

@@ -335,6 +335,27 @@
     background: linear-gradient(135deg, color-mix(in srgb, var(--g1) 72%, transparent), color-mix(in srgb, var(--accent) 68%, transparent));
     border-bottom: 1px solid rgba(255,255,255,.35);
   }
+  /* ---------- SnowLight : tres blanc, sections colorees soulignees (v0.4.69) ---------- */
+  html.t-snow:not(.dark):not(.glass) .topbar { background: #FFFFFF; border-bottom: 1.5px solid var(--border); box-shadow: 0 1px 5px rgba(15,23,42,.06); }
+  html.t-snow:not(.dark):not(.glass) .brand .logo { color: var(--deep); }
+  html.t-snow:not(.dark):not(.glass) .be-accent { background: none; -webkit-text-fill-color: currentColor; color: var(--accent); }
+  html.t-snow:not(.dark):not(.glass) .topbar .nav a { color: #46536e; }
+  html.t-snow:not(.dark):not(.glass) .topbar .nav a:hover { background: var(--accent-soft); color: var(--deep); }
+  html.t-snow:not(.dark):not(.glass) .topbar .nav a.on { background: var(--accent-soft); color: var(--deep); }
+  html.t-snow:not(.dark):not(.glass) .topbar .count-pill { background: var(--accent-soft); }
+  html.t-snow:not(.dark):not(.glass) .topbar .count-pill svg { fill: var(--accent); }
+  html.t-snow:not(.dark):not(.glass) .sq-loupe { color: #8b98ad; opacity: 1; }
+  html.t-snow:not(.dark):not(.glass) .topbar .searchbar input[type=text] { background: #FFFFFF; color: var(--ink); border: 1px solid var(--border); }
+  html.t-snow:not(.dark):not(.glass) .topbar .searchbar input[type=text]::placeholder { color: #8b98ad; -webkit-text-fill-color: #8b98ad; }
+  html.t-snow:not(.dark):not(.glass) .sq-x { background: var(--accent-soft); color: var(--accent); }
+  html.t-snow:not(.dark):not(.glass) .sq-burger { color: var(--accent); }
+  html.t-snow:not(.dark):not(.glass) .sq-burger.held { background: var(--accent-soft); }
+  html.t-snow h2.picto-head, html.t-snow h3.picto-head { color: var(--accent); }
+  html.t-snow:not(.dark):not(.glass) h2.picto-head, html.t-snow:not(.dark):not(.glass) h3.picto-head {
+    background: none; color: var(--accent); border-radius: 0; box-shadow: none;
+    border-bottom: 1.5px solid color-mix(in srgb, var(--accent) 35%, transparent);
+    padding: 4px 0 3px;
+  }
 
   html.dark .btn, html.dark .chip, html.dark .theme-btn, html.dark .dropbar, html.dark .droplist { background: var(--card); }
   html.dark .chip { color: var(--ink); }
@@ -456,7 +477,7 @@
 
 <main id="view"></main>
 <footer>ZenoBE Pro - Outil d'aide à la décision et à la prescription - Ces actes restent la responsabilité du prescripteur.</footer>
-<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.46 Pro — 2026 — copyright cchtrn</div>
+<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.47 Pro — 2026 — copyright cchtrn</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -550,6 +571,7 @@ var THEMES = {
   safran: { nom: "Safran", accent: "#EA580C", soft: "#F6EDE4", bg: "#FFFFFF", border: "#E7E5E4", g1: "#EA580C", g2: "#EA580C", deep: "#9A3412" },
   miel: { nom: "Miel", accent: "#D4A017", soft: "#F6EFDC", bg: "#FFFFFF", border: "#E7E5E4", g1: "#D4A017", g2: "#D4A017", deep: "#7A5900" },
   aqua: { nom: "Twenty7", accent: "#2BB3A8", soft: "#e6f7f5", bg: "#f2fbfa", border: "#d3eeea", g1: "#0E6E68", g2: "#5FD6CC", deep: "#0E6E68", be1: "#C9F7F0", be2: "#7FDFD0" },
+  snow: { nom: "SnowLight", accent: "#2563EB", soft: "#F0F5FF", bg: "#FFFFFF", border: "#E5E9F0", g1: "#1E3A8A", g2: "#2563EB", deep: "#1E3A8A" },
 };
 var curTheme = loadLs(LS.theme, "bleu");
 var liaisonMode = loadLs(LS.liaison, false);
@@ -601,6 +623,7 @@ function applyTheme(id) {
   try { document.documentElement.classList.toggle("dark", !!darkMode); } catch (e) {}
   try { document.documentElement.classList.toggle("glass", !!glassMode); } catch (e) {}
   try { document.documentElement.classList.toggle("t-aqua", curTheme === "aqua"); } catch (e) {}
+  try { document.documentElement.classList.toggle("t-snow", curTheme === "snow"); } catch (e) {}
   saveLs(LS.theme, curTheme);
 }
 function setDark(v) { darkMode = !!v; saveLs(LS.dark, darkMode); applyTheme(curTheme); render(); }
@@ -2074,7 +2097,15 @@ function renderGuideView(slug) {
     '<button class="act-btn" onclick="toggleGlFavStar(event,\'' + g.slug + '\')" title="Ajouter ou retirer des favoris" aria-label="Favoris">' + (isFav ? ACT_SVG.star : ACT_SVG.starO) + 'Favo</button>' +
     '<button class="act-btn" onclick="exportGuide(event,\'' + g.slug + '\')" title="Exporter la fiche" aria-label="Exporter">' + ACT_SVG.export + 'Export</button>' +
     "</div>";
-  html += foldSections(g.html || mdToHtml(g.md || "", true));
+  var gHtml = g.html || mdToHtml(g.md || "", true);
+  var glDupRe = /^<h1 id="fh-\d+">([\s\S]*?)<\/h1>/;
+  gHtml = gHtml.replace(glDupRe, function (wm, inner) { /* v0.4.69 : plus de titre duplique, comme les fiches medicaments */
+    var k = normKey(inner.replace(/<[^>]+>/g, "").trim());
+    var t = normKey(g.title || "");
+    if (k && (k === t || t.indexOf(k) === 0 || k.indexOf(t) === 0)) return "";
+    return wm;
+  });
+  html += foldSections(gHtml);
   html += '<div class="disclaimer">⚠️ Recommandations de pratique — le contexte clinique et les protocoles locaux priment. Destiné aux professionnels de santé.</div>';
   html += "</div>";
   view.innerHTML = html;
@@ -4486,9 +4517,23 @@ function docsRenderBody(name) {
   var parts = splitFiche(f.md);
   var body = document.getElementById("doc-body");
   if (!body) return;
-  body.innerHTML = '<div class="page-title">' + esc(parts.fm.titre || name.replace(/\.md$/i, "")) + '</div>' +
+  var titre = parts.fm.titre || name.replace(/\.md$/i, "");
+  var tags = (Array.isArray(parts.fm.tags) ? parts.fm.tags : (parts.fm.tags ? [parts.fm.tags] : [])).filter(Boolean);
+  var tHtml = tags.map(function (t) { return '<span class="tagchip">' + esc(t) + '</span>'; }).join(" ");
+  var bHtml = mdToHtml(parts.body);
+  var dupRe = /^<h1 id="fh-\d+">([\s\S]*?)<\/h1>/;
+  bHtml = bHtml.replace(dupRe, function (wm, inner) { /* v0.4.69 : plus de titre duplique, comme les fiches medicaments */
+    var k = normKey(inner.replace(/<[^>]+>/g, "").trim());
+    var t = normKey(titre);
+    if (k && (k === t || t.indexOf(k) === 0 || k.indexOf(t) === 0)) return "";
+    return wm;
+  });
+  body.innerHTML = '<div class="card" style="padding:14px">' +
+    '<div class="fiche-head"><h1>' + esc(titre) + '</h1></div>' +
+    (tHtml ? '<div>' + tHtml + '</div>' : "") +
     (parts.fm.description ? '<p class="meta-line">' + esc(parts.fm.description) + '</p>' : "") +
-    '<div class="card" style="padding:14px">' + mdToHtml(parts.body) + '</div>' +
+    foldSections(bHtml) +
+    '</div>' +
     '<p class="meta-line" style="font-size:11px;margin:8px 2px 0">Source : ' + esc(f.path) + ' — dépôt GitHub « ' + esc((cfg.repo || "").trim()) + ' ».</p>';
   docsPersist();
 }

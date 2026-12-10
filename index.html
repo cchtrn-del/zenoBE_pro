@@ -477,7 +477,7 @@
 
 <main id="view"></main>
 <footer>ZenoBE Pro - Outil d'aide à la décision et à la prescription - Ces actes restent la responsabilité du prescripteur.</footer>
-<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.47 Pro — 2026 — copyright cchtrn</div>
+<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.50 Pro — 2026 — copyright cchtrn</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1598,8 +1598,23 @@ function allTags() {
   return out.sort();
 }
 
+var sqPrevCorpus = ""; /* v0.4.70 : memoire de la partie courante pour detecter les changements */
+var sqLastFiche = { med: "", gl: "" }; /* v0.4.71 : derniere fiche ouverte par partie (Medicaments / Guidelines) */
 function render() {
-  if (sqCorpus() === "normes") nmUi.q = ""; /* v0.4.65 : la recherche Mesures ne persiste pas entre les pages */
+  var sqCC = sqCorpus();
+  var sqH = window.location.hash || "";
+  if (sqH.indexOf("#/fiche/") === 0) sqLastFiche.med = sqH; /* v0.4.71 : memorise la derniere fiche ouverte */
+  else if (sqH.indexOf("#/guideline/") === 0) sqLastFiche.gl = sqH; /* v0.4.71 */
+  if (sqPrevCorpus && sqPrevCorpus !== sqCC) { /* v0.4.70 : retour dans une partie = recherche remise à zéro, plus de suggestions qui envahissent l'écran */
+    if (sqCC === "gl") glUi.q = ""; else if (sqCC === "normes") nmUi.q = ""; else ui.q = "";
+    var sb0 = document.getElementById("search"); if (sb0 && sb0.value) sb0.value = "";
+    var sx0 = document.getElementById("sq-x"); if (sx0) sx0.classList.remove("show");
+    var sg0 = document.getElementById("search-sugg"); if (sg0) { sg0.innerHTML = ""; sg0.style.display = "none"; }
+    var sqBack = (sqCC === "med" && sqLastFiche.med) || (sqCC === "gl" && sqLastFiche.gl); /* v0.4.71 : retour dans une partie = derniere fiche ouverte */
+    if (sqBack && sqBack !== sqH) { sqPrevCorpus = sqCC; window.location.hash = sqBack; return; } /* v0.4.71 : pas de boucle si on vient d'ouvrir cette fiche */
+  }
+  sqPrevCorpus = sqCC;
+  if (sqCC === "normes") nmUi.q = ""; /* v0.4.65 : la recherche Mesures ne persiste pas entre les pages */
   try { renderInner(); sqSyncBar(); }
   catch (e) {
     try {
@@ -1634,6 +1649,8 @@ function renderInner() {
   else if (h.indexOf("#/laboratoire") === 0) renderDocsPage("labo");
   else if (h.indexOf("#/scores/view/") === 0) renderDocView("scores", decodeURIComponent(h.slice("#/scores/view/".length)));
   else if (h.indexOf("#/scores") === 0) renderDocsPage("scores");
+  else if (h.indexOf("#/douleur/view/") === 0) renderDocView("douleur", decodeURIComponent(h.slice("#/douleur/view/".length)));
+  else if (h.indexOf("#/douleur") === 0) renderDocsPage("douleur");
   else if (h.indexOf("#/protocoles/view/") === 0) renderDocView("protocoles", decodeURIComponent(h.slice("#/protocoles/view/".length)));
   else if (h.indexOf("#/protocoles") === 0) renderDocsPage("protocoles");
   else if (h.indexOf("#/guideline/") === 0) renderGuideView(decodeURIComponent(h.slice("#/guideline/".length)));
@@ -1758,7 +1775,8 @@ function renderHome() {
       { t: "Hémodynamique", d: "Tension artérielle et fréquence cardiaque selon l'âge", href: "#/biometrie/hemodynamique", kw: "tension arterielle ta fc frequence cardiaque hemodynamique pouls hta map epals signes vitaux" },
       { t: "Protocoles HOP", d: "Protocoles d'hospitalisation", href: "#/protocoles", kw: "protocole protocoles hop hospitalisation conduite a tenir procedure" },
       { t: "Laboratoire", d: "Valeurs biologiques de référence", href: "#/laboratoire", kw: "laboratoire labo nfs formule sanguine hemoglobine hte plaquettes leucocytes vcm biologie sang" },
-      { t: "Scores cliniques", d: "Scores et repères cliniques en pédiatrie", href: "#/scores", kw: "scores cliniques tanner puberte developpement glasgow" }
+      { t: "Scores cliniques", d: "Scores et repères cliniques en pédiatrie", href: "#/scores", kw: "scores cliniques tanner puberte developpement glasgow" },
+      { t: "Échelles de douleur", d: "Échelles d'évaluation de la douleur", href: "#/douleur", kw: "douleur analgesie echelle eeva flacc chips edmonton wong baker douleur enfant post operatoire" }
     ];
     guides.filter(function (g) { return g.text.indexOf(q) >= 0; }).slice(0, 3).forEach(function (g) {
       glob.push({ t: g.title, d: "Guidelines", li: hlKind(g.tags), href: "#/guideline/" + encodeURIComponent(g.slug) });
@@ -2189,7 +2207,7 @@ var sqHold = false, sqOpen = false, sqHoverKey = "";
 function sqCorpus() {
   var h = window.location.hash || "";
   if (h.indexOf("#/guideline") === 0) return "gl";
-  if (h.indexOf("#/laboratoire") === 0 || h.indexOf("#/scores") === 0 || h.indexOf("#/biometrie") === 0 || h.indexOf("#/protocoles") === 0) return "normes";
+  if (h.indexOf("#/laboratoire") === 0 || h.indexOf("#/scores") === 0 || h.indexOf("#/douleur") === 0 || h.indexOf("#/biometrie") === 0 || h.indexOf("#/protocoles") === 0) return "normes";
   return "med";
 }
 function sqApply() {
@@ -4015,18 +4033,19 @@ var NM_ICO = {
   hemo: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
   labo: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M9 2h6v2h-1v5.2l4.6 8.4A2.5 2.5 0 0 1 16.4 21H7.6a2.5 2.5 0 0 1-2.2-3.4L10 9.2V4H9V2zm1.5 8.5L8.4 14h7.2l-2.1-3.5V4h-2v6.5z"/></svg>',
   scores: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M9 2h6a1 1 0 0 1 1 1v1h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2V3a1 1 0 0 1 1-1zm-.7 12.3l4.7 4.7 4.7-4.7-1.4-1.4-3.3 3.3-3.3-3.3-1.4 1.4z"/></svg>',
-  protocoles: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M9 2h6a1 1 0 0 1 1 1v1h3a1 1 0 0 1 1 1v17a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3V3a1 1 0 0 1 1-1zm1 4.9h4A2.6 2.6 0 0 0 12 3.9 2.6 2.6 0 0 0 10 6.9zm.3 11.4l4.7-4.7-1.4-1.4-3.3 3.3-1.3-1.3-1.4 1.4 2.7 2.7z"/></svg>'
+  protocoles: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M9 2h6a1 1 0 0 1 1 1v1h3a1 1 0 0 1 1 1v17a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3V3a1 1 0 0 1 1-1zm1 4.9h4A2.6 2.6 0 0 0 12 3.9 2.6 2.6 0 0 0 10 6.9zm.3 11.4l4.7-4.7-1.4-1.4-3.3 3.3-1.3-1.3-1.4 1.4 2.7 2.7z"/></svg>',
+  douleur: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 10.4v.6M15.5 10.4v.6"/><path d="M8.8 16.2c.9-1.4 2-2.1 3.2-2.1s2.3.7 3.2 2.1"/></svg>',
 };
 var hubBtn = function (opt) {
-  var inner = '<div style="width:38px;height:38px;border-radius:11px;background:linear-gradient(180deg,var(--g1),var(--accent));color:#fff;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto">' + opt.icon + '</div>' +
+  var inner = '<div style="width:34px;height:34px;border-radius:10px;background:linear-gradient(180deg,var(--g1),var(--accent));color:#fff;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto">' + opt.icon + '</div>' +
     '<div style="flex:1">' +
-    '<div style="font-size:15px;font-weight:700;color:var(--deep)">' + opt.t + '</div>' +
-    '<div style="font-size:12.5px;color:var(--muted);margin-top:2px">' + opt.d + '</div>' +
+    '<div style="font-size:14.5px;font-weight:700;color:var(--deep)">' + opt.t + '</div>' +
+    '<div style="font-size:12px;color:var(--muted);margin-top:2px">' + opt.d + '</div>' +
     '</div>' +
     (opt.soon
       ? '<div style="align-self:center"><span class="badge b-none">Bientôt</span></div>'
       : '<div style="align-self:center;color:var(--accent);font-size:20px;font-weight:800">›</div>');
-  var style = 'display:flex;align-items:center;gap:14px;padding:13px 4px;' + (opt.last ? "" : "border-bottom:1px solid var(--border);");
+  var style = 'display:flex;align-items:center;gap:13px;padding:9px 4px;' + (opt.last ? "" : "border-bottom:1px solid var(--border);"); /* v0.4.72 : hauteur Compact (variante B) */
   return opt.soon
     ? '<div style="' + style + ';opacity:.6">' + inner + '</div>'
     : '<a href="' + opt.href + '" style="text-decoration:none;display:block"><div style="' + style + '">' + inner + '</div></a>';
@@ -4052,7 +4071,8 @@ function renderBiometrie() {
     hubBtn({ icon: NM_ICO.hemo, t: "Hémodynamique", d: "Tension artérielle et fréquence cardiaque attendues selon l\'âge (P5 · P50 · P95).", href: "#/biometrie/hemodynamique" }) +
     hubBtn({ icon: NM_ICO.protocoles, t: "Protocoles HOP", d: "Extraits de protocoles en hématologie oncologie pédiatrique.", href: "#/protocoles" }) +
     hubBtn({ icon: NM_ICO.labo, t: "Laboratoire", d: "Valeurs de référence biologiques pédiatriques.", href: "#/laboratoire" }) +
-    hubBtn({ icon: NM_ICO.scores, t: "Scores cliniques", d: "Scores et repères cliniques en pédiatrie.", href: "#/scores", last: true }) +
+    hubBtn({ icon: NM_ICO.scores, t: "Scores cliniques", d: "Scores et repères cliniques en pédiatrie.", href: "#/scores" }) +
+    hubBtn({ icon: NM_ICO.douleur, t: "Échelles de douleur", d: "Échelles validées d'évaluation de la douleur (fiches Scores + Analgésie).", href: "#/douleur", last: true }) +
     '</div>';
   nmPageHook = null;
   nmBind();
@@ -4353,31 +4373,49 @@ var DOCS_CACHE = loadLs(LS.docs, { folder: null, files: {}, ts: 0 });
 function docsPersist() { saveLs(LS.docs, DOCS_CACHE); }
 function docsNorm(s) { return String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, ""); }
 function docsPartie(fm) { var v = fm && fm.partie; return Array.isArray(v) ? normKey(String(v[0] || "")) : normKey(String(v || "")); }
+function docDouleurOf(fm) { /* v0.4.70 : Echelles de douleur = fiche avec tag score + analgesie/douleur */
+  var tg = [];
+  if (fm && Array.isArray(fm.tags)) tg = fm.tags; else if (fm && fm.tags) tg = [String(fm.tags)];
+  var isScores = false, isAnalg = false;
+  for (var i = 0; i < tg.length; i++) {
+    var n = normKey(String(tg[i]));
+    if (n.indexOf("score") >= 0) isScores = true;
+    if (n.indexOf("analg") >= 0 || n.indexOf("douleur") >= 0) isAnalg = true;
+  }
+  return isScores && isAnalg;
+}
 function docKinds(fm) {
   var tg = [];
   if (fm && Array.isArray(fm.tags)) tg = fm.tags; else if (fm && fm.tags) tg = [String(fm.tags)];
   var kinds = [];
   function add(k) { if (kinds.indexOf(k) < 0) kinds.push(k); }
+  var isScores = false, isAnalg = false;
   for (var i = 0; i < tg.length; i++) {
     var n = normKey(String(tg[i]));
     if (n.indexOf("protocole") >= 0) add("protocoles");
-    if (n.indexOf("score") >= 0) add("scores");
+    if (n.indexOf("score") >= 0) { add("scores"); isScores = true; }
     if (n.indexOf("labo") >= 0) add("labo");
+    if (n.indexOf("analg") >= 0 || n.indexOf("douleur") >= 0) isAnalg = true;
   }
+  if (isScores && isAnalg) add("douleur"); /* v0.4.70 : Echelles de douleur = score + analgesie/douleur */
   var p = docsPartie(fm);
   if (p.indexOf("protocole") >= 0) add("protocoles");
   if (p.indexOf("score") >= 0) add("scores");
   if (p.indexOf("labo") >= 0) add("labo");
+  if (isScores && isAnalg) { /* v0.4.71 : exclusivite Echelles de douleur : la fiche ne figure plus dans Scores cliniques / Laboratoire (Protocoles HOP conserves) */
+    kinds = kinds.filter(function (k) { return k === "douleur" || k === "protocoles"; });
+    add("douleur");
+  }
   return kinds;
 }
-function docRoute(kind) { return kind === "labo" ? "laboratoire" : kind === "scores" ? "scores" : "protocoles"; }
-function docTitre(kind) { return kind === "labo" ? "Laboratoire" : kind === "scores" ? "Scores cliniques" : "Protocoles HOP"; }
+function docRoute(kind) { return kind === "labo" ? "laboratoire" : kind === "scores" ? "scores" : kind === "douleur" ? "douleur" : "protocoles"; }
+function docTitre(kind) { return kind === "labo" ? "Laboratoire" : kind === "scores" ? "Scores cliniques" : kind === "douleur" ? "Échelles de douleur" : "Protocoles HOP"; }
 
 function docRow(kind, r, last) {
   return '<a href="' + r.href + '" style="text-decoration:none;display:block">' +
     '<div class="' + (r.li ? "doc-row " + r.li : "doc-row") + '" style="display:flex;align-items:center;gap:14px;padding:13px 4px;' + (last ? "" : "border-bottom:1px solid var(--border);") + '">' +
     '<span style="width:38px;height:38px;border-radius:11px;background:linear-gradient(180deg,var(--g1),var(--accent));color:#fff;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto">' +
-    (kind === "labo" ? NM_ICO.labo : kind === "scores" ? NM_ICO.scores : NM_ICO.protocoles) + "</span>" +
+    (kind === "labo" ? NM_ICO.labo : kind === "scores" ? NM_ICO.scores : kind === "douleur" ? NM_ICO.douleur : NM_ICO.protocoles) + "</span>" +
     '<span style="flex:1"><span style="font-size:15px;font-weight:700;color:var(--deep)">' + esc(r.t) + "</span><br />" +
     '<span style="font-size:12.5px;color:var(--muted)">' + esc(r.d) + "</span></span>" +
     '<span style="color:var(--accent);font-size:20px;font-weight:800">\u203a</span></div></a>';
@@ -4414,7 +4452,7 @@ function nmSearchRows() {
     var parts = splitFiche(DOCS_CACHE.files[names[i]].md);
     var kinds = docKinds(parts.fm);
     if (!kinds.length) continue;
-    var kind = kinds.indexOf("labo") >= 0 ? "labo" : kinds.indexOf("scores") >= 0 ? "scores" : "protocoles";
+    var kind = kinds.indexOf("douleur") >= 0 ? "douleur" : kinds.indexOf("labo") >= 0 ? "labo" : kinds.indexOf("scores") >= 0 ? "scores" : "protocoles"; /* v0.4.71 : la recherche trouve aussi les fiches douleur */
     var route = docRoute(kind);
     var base = names[i].replace(/\.md$/i, "");
     var t = (parts.fm && typeof parts.fm.titre === "string" && parts.fm.titre.trim()) ? parts.fm.titre.trim() : base;
@@ -4428,7 +4466,7 @@ function renderNormesResults() {
   var view = document.getElementById("view");
   var rows = nmSearchRows();
   var html = '<div class="page-title">R\u00e9sultats dans Mesures</div>' +
-    '<div class="field-note" style="margin:4px 0 10px">' + rows.length + ' document(s) — Scores cliniques, Laboratoire, Protocoles HOP.</div>';
+    '<div class="field-note" style="margin:4px 0 10px">' + rows.length + ' document(s) — Scores cliniques, Laboratoire, Protocoles HOP, Échelles de douleur.</div>';
   var body = "";
   for (var j = 0; j < rows.length; j++) body += docRow(rows[j].kind, rows[j], j === rows.length - 1);
   if (!body) body = '<div class="warning-box">Aucun document ne correspond à « ' + esc(nmUi.q.trim()) + ' » dans Scores cliniques ou Laboratoire, Protocoles HOP.</div>';

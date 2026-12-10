@@ -477,7 +477,7 @@
 
 <main id="view"></main>
 <footer>ZenoBE Pro - Outil d'aide à la décision et à la prescription - Ces actes restent la responsabilité du prescripteur.</footer>
-<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.50 Pro — 2026 — copyright cchtrn</div>
+<div style="text-align:center;font-size:11px;color:var(--muted);padding:0 16px 14px">version 0.5.52 Pro — 2026 — copyright cchtrn</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -2872,18 +2872,48 @@ function renderCalculateur() {
 
 function ficheConcs(md) {
   /* Tous les couples forme/concentration (mg/mL) extraits de la fiche.
-     « 40 mg/mL », « 400 mg/5 mL », « 400 mg par 5 mL »... avec libelle de forme. */
+     « 40 mg/mL », « 400 mg/5 mL », « 400 mg par 5 mL »... avec libelle de forme.
+     v0.4.73 : medicaments composes (amoxicilline-clavulanate, pipéracilline-tazobactam...) —
+     les notations « 400 mg/57 mg par 5 mL », « 100 mg/12,5 mg/mL », « 400 mg + acide clavulanique 57 mg par 5 mL »
+     sont decomposees : chaque composant recoit sa concentration mg/mL et son nom, afin de ne jamais
+     diviser la dose par la concentration du composant associe (ex. clavulanique). */
   if (!md) return [];
   var out = [], seen = {}, m;
   var FORM = [["sirop","Sirop"],["suspension","Suspension"],["buvable","Buvable"],["collyre","Collyre"],["crème","Crème"],["gel","Gel"],["goutte","Gouttes"],["poudre","Poudre à diluer"],["perfusion","Perfusion"],["injectable","Injectable"],["ampoule","Ampoule"],["flacon","Flacon"],["sachet","Sachet"],["comprim","Comprimé"],["gélule","Gélule"],["capsule","Gélule"],["solution","Solution"]];
-  function push(val, raw, idx, len) {
+  /* composants mineurs d'associations en 1er : c'est eux qu'il ne faut PAS retenir */
+  var SUBST = [["clavulan","clavulanique"],["tazobactam","tazobactam"],["sulbactam","sulbactam"],["amoxicillin","amoxicilline"],["amoxicilline","amoxicilline"],["sulfaméthoxazole","sulfaméthoxazole"],["sulfamethoxazole","sulfaméthoxazole"],["triméthoprime","triméthoprime"],["trimethoprim","triméthoprime"],["pipéracilline","pipéracilline"],["piperacilline","pipéracilline"]];
+  var MINOR = /clavulan|tazobactam|sulbactam/i;
+  function substOf(txt) {
+    /* v0.4.74 : substance la plus PROCHE du texte de la concentration (derniere mention
+       dans la fenetre), pas la premiere de la liste — sinon « sulfaméthoxazole 80 mg +
+       triméthoprime 16 mg par 5 mL » etiquetterait 16 mg/5 mL comme SMX au lieu de TMP */
+    var t = String(txt).toLowerCase();
+    var best = "", bestPos = -1;
+    for (var i = 0; i < SUBST.length; i++) {
+      var p = t.lastIndexOf(SUBST[i][0]);
+      if (p >= 0 && p > bestPos) { bestPos = p; best = SUBST[i][1]; }
+    }
+    return best;
+  }
+  function substMainOf(txt) { /* v0.4.73 : composant principal = jamais un composant mineur */
+    var t = String(txt).toLowerCase();
+    for (var i = 0; i < SUBST.length; i++) if (!MINOR.test(SUBST[i][1]) && t.indexOf(SUBST[i][0]) >= 0) return SUBST[i][1];
+    return "";
+  }
+  function substMinorOf(txt) { /* v0.4.73 : composant associe = uniquement un mineur connu */
+    var t = String(txt).toLowerCase();
+    for (var i = 0; i < SUBST.length; i++) if (MINOR.test(SUBST[i][1]) && t.indexOf(SUBST[i][0]) >= 0) return SUBST[i][1];
+    return "";
+  }
+  function push(val, raw, idx, len, subst) {
     var ctxs = md.slice(Math.max(0, idx - 70), idx + len + 40).toLowerCase();
     var lab = "Forme";
     for (var i = 0; i < FORM.length; i++) if (ctxs.indexOf(FORM[i][0]) >= 0) { lab = FORM[i][1]; break; }
-    var key = Math.round(val * 100);
+    var s = (subst === undefined) ? substOf(ctxs) : subst; /* v0.4.73 : subst explicite pour les composes */
+    var key = Math.round(val * 100); /* dedupe par valeur : le 1er gagnant garde son nom de composant */
     if (seen[key]) return;
     seen[key] = true;
-    out.push({ v: val, label: lab, raw: raw });
+    out.push({ v: val, label: lab, raw: raw, subst: s, idx: idx });
   }
   var re1 = /(\d+(?:[.,]\d+)?)\s*mg\s*\/\s*mL\b/gi;
   while ((m = re1.exec(md))) {
@@ -2895,15 +2925,58 @@ function ficheConcs(md) {
     var x = parseFloat(m[1].replace(",", ".")), y = parseFloat(m[2].replace(",", "."));
     if (x > 0 && y > 0 && y <= 100) push(Math.round(x / y * 100) / 100, m[0], m.index, m[0].length);
   }
+  /* v0.4.73 : composes « 400 mg/57 mg par 5 mL », « 4 g/0,5 g par 50 mL » — 1er nombre = composant principal */
+  function gFact(u) { return /g/i.test(u) && !/mg/i.test(u) ? 1000 : 1; } /* v0.4.73 : grammes -> mg */
+  var reC1 = /(\d+(?:[.,]\d+)?)\s*(mg|g)\b\s*\/\s*(\d+(?:[.,]\d+)?)\s*(mg|g)\b\s*(?:\/|par|pour)\s*(\d+(?:[.,]\d+)?)\s*mL\b/gi;
+  while ((m = reC1.exec(md))) {
+    var a1 = parseFloat(m[1].replace(",", ".")) * gFact(m[2]), b1 = parseFloat(m[3].replace(",", ".")) * gFact(m[4]), c1 = parseFloat(m[5].replace(",", "."));
+    if (a1 > 0 && b1 > 0 && c1 > 0 && c1 <= 100 && a1 !== b1) {
+      push(Math.round(a1 / c1 * 100) / 100, m[1] + " " + m[2], m.index, m[0].length, substMainOf(md.slice(Math.max(0, m.index - 70), m.index)) || substMainOf(md.slice(m.index, m.index + m[0].length + 70)) || "composant principal");
+      push(Math.round(b1 / c1 * 100) / 100, m[3] + " " + m[4], m.index, m[0].length, substMinorOf(md.slice(m.index, m.index + m[0].length + 70)) || "composant 2");
+    }
+  }
+  /* v0.4.73 : composes « 100 mg/12,5 mg/mL » et « 100/12,5 mg/mL » */
+  var reC2 = /(\d+(?:[.,]\d+)?)\s*mg\s*\/\s*(\d+(?:[.,]\d+)?)\s*mg\s*\/\s*mL\b|(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)\s*mg\s*\/\s*mL\b/gi;
+  while ((m = reC2.exec(md))) {
+    var p1 = m[1] !== undefined ? m[1] : m[3], p2 = m[2] !== undefined ? m[2] : m[4];
+    var a2 = parseFloat(p1.replace(",", ".")), b2 = parseFloat(p2.replace(",", "."));
+    if (a2 > 0 && b2 > 0 && a2 !== b2) {
+      push(a2, p1 + " mg/mL", m.index, m[0].length, substMainOf(md.slice(Math.max(0, m.index - 70), m.index)) || substMainOf(md.slice(m.index, m.index + m[0].length + 70)) || "composant principal");
+      push(b2, p2 + " mg/mL", m.index, m[0].length, substMinorOf(md.slice(m.index, m.index + m[0].length + 70)) || "composant 2");
+    }
+  }
+  /* v0.4.73 : composes « amoxicilline 400 mg + acide clavulanique 57 mg par 5 mL » */
+  var reC3 = /(\d+(?:[.,]\d+)?)\s*(mg|g)\b\s*\+[^+]{0,60}?(\d+(?:[.,]\d+)?)\s*(mg|g)\b\s*(?:\/|par|pour)\s*(\d+(?:[.,]\d+)?)\s*mL\b/gi;
+  while ((m = reC3.exec(md))) {
+    var a3 = parseFloat(m[1].replace(",", ".")) * gFact(m[2]), b3 = parseFloat(m[3].replace(",", ".")) * gFact(m[4]), c3 = parseFloat(m[5].replace(",", "."));
+    if (a3 > 0 && b3 > 0 && c3 > 0 && c3 <= 100) {
+      push(Math.round(a3 / c3 * 100) / 100, m[1] + " " + m[2], m.index, m[0].length, substMainOf(md.slice(Math.max(0, m.index - 70), m.index)) || substMainOf(md.slice(m.index, m.index + m[0].length + 70)) || "composant principal");
+      push(Math.round(b3 / c3 * 100) / 100, m[3] + " " + m[4], m.index, m[0].length, substMinorOf(md.slice(m.index, m.index + m[0].length)) || "composant 2");
+    }
+  }
+  out.sort(function (a, b) { return a.idx - b.idx; }); /* v0.4.73 : ordre d'apparition dans la fiche */
   return out;
 }
 function ficheConc(md) {
-  /* Meilleur candidat : forme liquide prioritaire (sirop, suspension buvable...). */
+  /* Meilleur candidat : forme liquide prioritaire (sirop, suspension buvable...).
+     v0.4.73 : medicament compose -> on retient le composant PRINCIPAL (celui qui porte
+     la dose, ex. amoxicilline), jamais le composant mineur (clavulanique, tazobactam, sulbactam). */
   var l = ficheConcs(md);
-  for (var i = 0; i < l.length; i++) {
-    if (/sirop|suspension|buvable|solution|collyre|poudre|perfusion|injectable|ampoule|flacon|sachet|goutte/i.test(l[i].label)) return l[i].v;
+  var pool = [];
+  for (var i = 0; i < l.length; i++) if (/sirop|suspension|buvable|solution|collyre|poudre|perfusion|injectable|ampoule|flacon|sachet|goutte/i.test(l[i].label)) pool.push(l[i]);
+  if (!pool.length) pool = l.slice();
+  var main = [];
+  for (var j = 0; j < pool.length; j++) if (!/clavulan|tazobactam|sulbactam/i.test(pool[j].subst || "")) main.push(pool[j]);
+  if (main.length) pool = main;
+  /* v0.4.74 : cotrimoxazole — les doses sont TOUJOURS exprimees en triméthoprime :
+     si les deux composants sont detectes (quel que soit l'ordre de la fiche), on retient le TMP */
+  var tmpPool = [], hasSmx = false;
+  for (var k = 0; k < pool.length; k++) {
+    if (/trim[ée]thoprime/i.test(pool[k].subst || "")) tmpPool.push(pool[k]);
+    if (/sulfam[ée]thoxazole/i.test(pool[k].subst || "")) hasSmx = true;
   }
-  return l.length ? l[0].v : null;
+  if (tmpPool.length && hasSmx) pool = tmpPool;
+  return pool.length ? pool[0].v : null;
 }
 function fillSchema() {
   var wrap = document.getElementById("calc-schema-wrap");
@@ -2956,10 +3029,12 @@ function applySchema() {
     var cand = ficheConcs(f.md || "");
     if (cand.length > 1) {
       var opts = cand.map(function (c) {
-        return '<option value="' + c.v + '">' + esc(c.label + " — " + c.raw + " (" + String(c.v).replace(".", ",") + " mg/mL)") + "</option>";
+        return '<option value="' + c.v + '">' + esc((c.subst ? c.subst + " — " : "") + c.label + " — " + c.raw + " (" + String(c.v).replace(".", ",") + " mg/mL)") + "</option>";
       }).join("");
+      var combo = cand.some(function (c) { return !!c.subst; }); /* v0.4.73 : medicament compose */
       iConcWrap.innerHTML = '<label>Forme galénique (issue de la fiche)</label>' +
-        '<select id="calc-conc" onchange="computeDose()">' + opts + "</select>";
+        '<select id="calc-conc" onchange="computeDose()">' + opts + "</select>" +
+        (combo ? '<div class="field-note" style="margin:6px 0 2px">Médicament composé : la dose et les volumes sont calculés pour le composant principal (ex. amoxicilline), pas pour le composant associé (ex. acide clavulanique).</div>' : "");
       document.getElementById("calc-conc").value = String(ficheConc(f.md || "") || cand[0].v);
     } else {
       iConcWrap.innerHTML = '<label>Concentration (mg/mL) — optionnel, sirop/solution ou perfusion</label>' +
@@ -3193,7 +3268,7 @@ function renderAPropos() {
   html += '<div style="margin-top:16px">';
   html += '<div style="font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Version &amp; int\u00e9grit\u00e9</div>';
   html += '<div style="border:1px solid var(--border);border-radius:12px;padding:2px 12px">';
-  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:9px 0"><span style="color:var(--muted)">Version</span><b>0.5.46 Pro</b></div>';
+  html += '<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:9px 0"><span style="color:var(--muted)">Version</span><b>0.5.52 Pro</b></div>';
   html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0"><span style="color:var(--muted)">Empreinte d\u2019int\u00e9grit\u00e9</span><button class="btn" style="padding:4px 10px;font-size:12px" onclick="verifPrint()">V\u00e9rifier</button></div>';
   html += '<div id="print-out" style="font-size:12.5px;color:var(--muted);padding:0 2px 8px;word-break:break-all"></div>';
   html += "</div></div>";
